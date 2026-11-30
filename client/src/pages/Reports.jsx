@@ -24,7 +24,7 @@ export default function Reports() {
       <PageHeader title="Reports" sub="How your quoting is performing" actions={<Select value={days} onChange={(e) => setDays(e.target.value)} options={[{ value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: '180', label: 'Last 6 months' }, { value: '365', label: 'Last 12 months' }]} />} />
       {r.loading && !d ? <Loading /> : r.error ? <ErrorBox error={r.error} /> : (
         <>
-          <div className="stats">
+          <div className="stat-grid">
             <Stat label="Quotes sent" value={d.summary.quotes} />
             <Stat label="Win rate" value={pctText(d.summary.win_rate)} />
             <Stat label="Average margin" value={pctText(d.summary.avg_margin_pct)} />

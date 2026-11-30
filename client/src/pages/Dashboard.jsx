@@ -19,7 +19,7 @@ export default function Dashboard() {
       <PageHeader title={can('rfqs.view') ? 'RFQs' : 'Home'} sub={can('rfqs.view') ? 'Enquiries from customers and partner agents, and the rates collected for them' : undefined} actions={can('rfqs.edit') && <Button onClick={() => nav('/rfqs/new')}>+ New RFQ</Button>} />
       {can('settings.manage') && <SetupGuide />}
       {stats.data && (
-        <div className="stats">
+        <div className="stat-grid">
           {stats.data.new_enquiries != null && <Stat label="New enquiries by email" value={stats.data.new_enquiries} tone={stats.data.new_enquiries ? 'warn' : ''} />}
           {stats.data.open != null && <Stat label="Open (waiting for agents)" value={stats.data.open} />}
           {stats.data.needs_review != null && <Stat label="Agent quotes to review" value={stats.data.needs_review} tone={stats.data.needs_review ? 'warn' : ''} />}

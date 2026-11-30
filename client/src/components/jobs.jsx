@@ -142,7 +142,7 @@ export function ProfitSummary({ profit }) {
   if (!profit) return null;
   return (
     <div className="stack-sm">
-      <div className="stats">
+      <div className="stat-grid">
         <Stat label="Sell" value={money(profit.sell, profit.currency)} />
         <Stat label="Buy" value={money(profit.buy, profit.currency)} />
         <Stat label={`Profit (${profit.margin_pct}% of sell)`} value={money(profit.profit, profit.currency)} tone={profit.profit < 0 ? 'warn' : ''} />

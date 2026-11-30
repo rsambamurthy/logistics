@@ -9,7 +9,7 @@ export function ConsolStats({ e, currency, capacity }) {
   if (!e) return null;
   const air = e.mode !== 'LCL';
   return (
-    <div className="stats">
+    <div className="stat-grid">
       <Stat label="Shipments" value={e.houses} />
       <Stat label="Gross kg" value={n2(e.gross)} />
       {air ? <Stat label="Volume kg" value={n2(e.volKg)} /> : <Stat label={`cbm${capacity?.cbm ? ` of ${capacity.cbm}` : ''}`} value={n2(e.cbm)} />}

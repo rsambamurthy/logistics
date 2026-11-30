@@ -5,12 +5,13 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react
 import '@integrata/ui/styles.css';
 import './styles.css';
 import { api } from './api.js';
-import { ToastProvider, Loading } from './components/ui.jsx';
+import { ToastProvider, Loading, Button } from './components/ui.jsx';
 import { MetaProvider } from './components/meta.jsx';
 import { SessionCtx } from './components/session.js';
 import { LogoMark, PRODUCT } from './components/Brand.jsx';
 import { AppFrame, NavIcon, setProduct } from '@integrata/ui';
 import Login from './pages/Login.jsx';
+import Account from './pages/Account.jsx';
 import AccountLink from './pages/AccountLink.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import RfqNew from './pages/RfqNew.jsx';
@@ -71,7 +72,7 @@ function Shell({ user, tenant, access, onLogout }) {
       workspace={tenant?.name}
       entries={entries}
       actions={<button className="af-hbtn" onClick={onLogout} title="Sign out" aria-label="Sign out"><NavIcon name="logout" size={18} /></button>}
-      user={{ initials, name: user.name, role: (user.role_names || []).join(', ') }}
+      user={{ initials, name: user.name, role: (user.role_names || []).join(', '), to: '/account', title: 'My account' }}
     >
       <div className="main">
         <AccessBanner access={access} user={user} />
@@ -88,6 +89,7 @@ function Shell({ user, tenant, access, onLogout }) {
           <Route path="/agents" element={<Navigate to="/settings/partner-agents" replace />} />
           <Route path="/customers" element={<Navigate to="/settings/customers" replace />} />
           <Route path="/rate-cards" element={<Navigate to="/settings/rate-cards" replace />} />
+          <Route path="/account" element={<Account user={user} tenant={tenant} />} />
           <Route path="/settings" element={<Settings user={user} />} />
           <Route path="/settings/:section" element={<Settings user={user} />} />
           <Route path="*" element={<Navigate to="/" />} />
@@ -121,6 +123,15 @@ function App() {
   if (!session) return <Loading />;
   if (!session.user) return <Login onDone={load} />;
   const logout = async () => { await api.post('/logout'); setSession({}); };
+  // The workspace requires two-step sign-in and this user has not set it up: nothing else until they do.
+  if (session.user.mfa_setup_required) return (
+    <ToastProvider>
+      <div className="login-bg"><div className="login card wide-login">
+        <Account user={session.user} tenant={session.tenant} setupOnly onChange={load} />
+        <Button variant="ghost" onClick={logout}>Sign out</Button>
+      </div></div>
+    </ToastProvider>
+  );
   return (
     <SessionCtx.Provider value={session}>
       <MetaProvider>

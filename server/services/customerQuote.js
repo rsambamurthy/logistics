@@ -10,6 +10,7 @@ import { customerQuoteEmail, quoteFollowupEmail, routeText } from './templates.j
 import { t as tr, legLabel, basisLabel } from './i18n.js';
 import { awardRfq } from './rfq.js';
 import { audit } from './audit.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
@@ -297,7 +298,7 @@ export async function quoteHousekeeping() {
         followed++;
         const cq = await one('SELECT rfq_id, ref FROM customer_quotes WHERE id=$1', [d.id]);
         await audit(null, 'Automatic quotation follow-up', { entity: 'customer_quote', entityId: d.id, rfqId: cq?.rfq_id, summary: cq?.ref });
-      } catch (e) { console.error('follow-up failed', d.id, e.message); }
+      } catch (e) { log.error('follow-up failed', d.id, e.message); }
     }
   }
   const expired = await q("UPDATE customer_quotes SET status='expired', decided_at=now() WHERE status='sent' AND valid_until < current_date RETURNING id, rfq_id, ref");

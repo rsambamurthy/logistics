@@ -2,6 +2,7 @@
 import { pq, pone, runAsTenant, q } from '../db.js';
 import { listTenants, getTenant, accessState } from './tenants.js';
 import { layout, sendSystemMail, appUrl } from './systemMail.js';
+import { log } from '../lib/log.js';
 
 /** Admin users + billing email of a tenant. */
 async function recipients(t) {
@@ -25,7 +26,7 @@ async function notifyOnce(t, kind, occasion, build) {
     return true;
   } catch (e) {
     await pq('DELETE FROM tenant_notices WHERE id=$1', [claimed.id]); // try again next run
-    console.error(`notice ${kind} for ${t.slug} failed:`, e.message);
+    log.error(`notice ${kind} for ${t.slug} failed:`, e.message);
     return false;
   }
 }

@@ -9,6 +9,7 @@ import { bestEta } from '../engines/tracking.js';
 import { getTrackingConfig } from './settings.js';
 import { notifyMilestone } from './tracking.js';
 import { audit } from './audit.js';
+import { log } from '../lib/log.js';
 
 const OPEN = "('booking_requested','booked','departed')";
 const cache = learningCache();
@@ -46,7 +47,7 @@ export async function assessJob(jobId) {
   if (['at_risk', 'late'].includes(r.risk) && before.risk !== r.risk) {
     await audit(null, `Delay ${r.risk === 'late' ? 'confirmed' : 'predicted'}`, { entity: 'job', entityId: jobId, rfqId: job.rfq_id, jobId, summary: `${job.ref}: ${r.signals[0]?.text || ''}${r.expected_eta ? ` Expected ${r.expected_eta}.` : ''}` });
     const cfg = await getTrackingConfig();
-    if (cfg.auto_delay_email) await warnCustomer(jobId).catch((e) => console.error('delay mail', e.message));
+    if (cfg.auto_delay_email) await warnCustomer(jobId).catch((e) => log.error('delay mail', e.message));
   }
   return result;
 }
@@ -72,7 +73,7 @@ export async function warnCustomer(jobId, user = null) {
 /** Background: re-assess every open job (no tracking calls; cheap). */
 export async function delaySweep() {
   const jobs = await q(`SELECT id FROM jobs WHERE status IN ${OPEN}`);
-  for (const j of jobs) await assessJob(j.id).catch((e) => console.error('delay', j.id, e.message));
+  for (const j of jobs) await assessJob(j.id).catch((e) => log.error('delay', j.id, e.message));
   return jobs.length;
 }
 

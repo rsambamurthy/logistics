@@ -2,14 +2,15 @@
 // Each tenant has its own Postgres schema; the platform (tenants, plans, accounts) lives in "public".
 // Every query runs with search_path set to the current tenant's schema only, so tenant data can never mix.
 import pg from 'pg';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { runMigrations } from '@integrata/server-kit';
+import { log, logger } from './lib/log.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const connectionString = process.env.DATABASE_URL;
-if (!connectionString) console.error('DATABASE_URL is not set');
+if (!connectionString) log.error('DATABASE_URL is not set');
 
 export const pool = new pg.Pool({
   connectionString,
@@ -91,17 +92,29 @@ export async function pone(text, params = []) {
 }
 
 // ---------------- migrations ----------------
-const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const TENANT_TABLES = ['users', 'settings', 'mailboxes', 'customers', 'agents', 'rfqs', 'rfq_invites', 'emails', 'attachments', 'agent_quotes', 'quote_lines', 'customer_quotes', 'rate_cards', 'rate_card_lines'];
 
+const MIGRATIONS = (kind) => path.join(__dirname, 'migrations', kind);
+
+/** Versioned migrations for one tenant schema (files in migrations/tenant, each run once, recorded per schema). */
 export async function migrateTenant(schema) {
   if (!SCHEMA_RE.test(schema)) throw new Error('Invalid schema');
   const client = await pool.connect();
   try {
     await client.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
     await useSchema(client, schema);
-    await client.query(read('schema.sql'));
-    await client.query(read('migrations.sql'));
+    return await runMigrations(client, MIGRATIONS('tenant'), { lockKey: `migrations:${schema}`, logger });
+  } finally {
+    client.release();
+  }
+}
+
+async function migratePlatform() {
+  const client = await pool.connect();
+  try {
+    await client.query('SET search_path TO public');
+    client.qSchema = undefined;
+    return await runMigrations(client, MIGRATIONS('platform'), { lockKey: 'migrations:public', logger });
   } finally {
     client.release();
   }
@@ -109,7 +122,7 @@ export async function migrateTenant(schema) {
 
 /** Platform tables, then move any pre-tenancy data in "public" into the first tenant, then migrate all tenants. */
 export async function migrate() {
-  await pq(read('platform.sql'));
+  await migratePlatform();
   const legacy = await pone("SELECT to_regclass('public.users') AS u");
   const tenantCount = (await pone('SELECT count(*)::int AS n FROM tenants')).n;
   if (legacy?.u && tenantCount === 0) {
@@ -124,7 +137,7 @@ export async function migrate() {
       if (exists.r) await pq(`ALTER TABLE public.${tbl} SET SCHEMA t_default`);
     }
     await pq('INSERT INTO accounts(email,tenant_id,user_id) SELECT lower(email),$1,id FROM t_default.users ON CONFLICT DO NOTHING', [t.id]);
-    console.log('Moved existing data into tenant t_default');
+    log.info('Moved existing data into tenant t_default');
   }
   const tenants = await pq('SELECT schema FROM tenants');
   for (const t of tenants) await migrateTenant(t.schema);

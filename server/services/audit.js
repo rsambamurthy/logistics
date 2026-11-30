@@ -1,13 +1,14 @@
 // Audit log: who did what, when. One middleware records every change made through the API;
 // audit() records automatic (system) actions.
 import { q, one, runAsTenant } from '../db.js';
+import { log } from '../lib/log.js';
 
 /** Record one entry in the current tenant. user = { id, name } or null for automatic actions. */
 export async function audit(user, action, { entity = null, entityId = null, rfqId = null, jobId = null, summary = null, details = null, ip = null } = {}) {
   try {
     await q('INSERT INTO audit_log(user_id,user_name,action,entity,entity_id,rfq_id,summary,details,ip,job_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [user?.id || null, user ? user.name || user.email : 'Quayly (automatic)', action, entity, entityId, rfqId, summary, details, ip, jobId]);
   } catch (e) {
-    console.error('audit failed', e.message);
+    log.error('audit failed', e.message);
   }
 }
 

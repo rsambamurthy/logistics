@@ -17,8 +17,16 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - Schema-per-tenant (`t_<slug>` + `search_path`) is kept: it is sound isolation. New tables still follow the glossary.
 - Plain JavaScript today: convert file by file; new files are TypeScript.
 - Status values are lower case in the database; the public API maps them to the glossary's UPPER_SNAKE codes.
-- Pending (rollout step 3): CSRF guard, staff MFA, zod, pino, pg-boss instead of `setInterval`, exceljs instead of `xlsx`,
-  versioned migrations, Dockerfile with `/api/health`.
+- Server set-up comes from `@integrata/server-kit` (step 3): security headers, `no-store`, CSRF guard (the client's one
+  `api.js` sends `X-Requested-With`), `/api/health`, error handler, pino (`lib/log.js`), pg-boss jobs (`server/jobs.js` —
+  never `setInterval` for business work), exceljs through `lib/sheets.js` (.xls / .ods converted with LibreOffice),
+  versioned migrations: add `server/migrations/tenant/NNN_what.sql` (or `platform/`), never edit one that has run.
+- Staff two-step sign-in like VendorGate: `services/mfa.js`, `/login/mfa`, My account (`pages/Account.jsx`, kit
+  `TwoStepCard`); admins can require it (`settings.security.require_mfa`) and reset a user's.
+- Migrations are numbered SQL files run by the kit's `runMigrations`, not Drizzle (Quayly is plain JavaScript).
+- zod (`lib/schemas.js`) covers sign-in, sign-up, users, roles, sign-in security and mailboxes; business routes still
+  check input in their services and move to zod route by route.
+- Rate limits are in memory per instance (`lib/rateLimit.js`).
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

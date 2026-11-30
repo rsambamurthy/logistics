@@ -1,6 +1,7 @@
 // AI agents: read partner-agent replies and customer enquiries into structured data.
 import { getAiKey, getSetting } from './settings.js';
 import { LEG_CODES, BASIS_CODES, CHARGE_CODES, CURRENCIES, CONTAINER_TYPES, INCOTERMS, normaliseCharge, normaliseBasis, legName, PACKAGE_TYPES, normalisePackage } from '../engines/charges.js';
+import { log } from '../lib/log.js';
 
 const API_URL = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1/messages';
 
@@ -32,7 +33,7 @@ async function callTool({ system, content, tool, maxTokens = 4000 }) {
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error('AI error', res.status, body?.error?.message || JSON.stringify(body).slice(0, 300));
+    log.error('AI error', res.status, body?.error?.message || JSON.stringify(body).slice(0, 300));
     const msg = res.status === 401 || res.status === 403 ? 'The AI key was refused. An administrator should check it in Settings → AI.'
       : res.status === 429 || res.status === 529 ? 'The AI service is busy right now. Try again in a minute, or fill in the details by hand.'
       : 'The AI service could not read this right now. Try again, or fill in the details by hand.';

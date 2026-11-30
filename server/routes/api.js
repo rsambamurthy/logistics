@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { q, one, runAsTenant } from '../db.js';
-import { requireAuth, requireActiveSubscription, createUser, resendInvite, login, logout, issue, listUsers, updateUser, setUserDisabled, decode } from '../auth.js';
+import { requireAuth, requireActiveSubscription, createUser, resendInvite, login, loginMfa, logout, issue, listUsers, updateUser, setUserDisabled, decode } from '../auth.js';
 import { LEGS, BASES, CHARGE_CODES, MODES, INCOTERMS, CURRENCIES, CONTAINER_TYPES, LEG_CODES, PACKAGE_TYPES } from '../engines/charges.js';
 import { getAllPublic, setSetting, saveAi, saveTracking } from '../services/settings.js';
 import { encrypt } from '../lib/crypto.js';
@@ -40,6 +40,10 @@ import { listRoles, saveRole, deleteRole } from '../services/roles.js';
 import { PERMISSION_GROUPS } from '../engines/permissions.js';
 import billing from './billing.js';
 import platform from './platform.js';
+import { log } from '../lib/log.js';
+import { validate } from '@integrata/server-kit';
+import { LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
+import { securityView, startSetup, enable as enableMfa, disable as disableMfa, resetFor as resetMfa, saveSecurity } from '../services/mfa.js';
 
 const r = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
@@ -67,16 +71,29 @@ const authLimit = rateLimit({ max: 10, key: (req) => `${req.ip}|${req.path}|${St
 const ipLimit = rateLimit({ max: 30, key: (req) => `ip|${req.ip}|${req.path}` });
 const accountFails = failureLimit({ max: 20, key: (req) => String(req.body?.email || '').toLowerCase().trim() });
 const mailLimit = rateLimit({ max: 5 });
+const mfaLimit = rateLimit({ max: 10, key: (req) => `mfa-account|${req.ip}|${req.path}` });
 r.post('/signup', rateLimit({ max: 5, windowMs: 60 * 60 * 1000 }), h(async (req, res) => {
-  const { user } = await signUp(req.body);
+  const { user } = await signUp(validate(SignupBody, req.body));
   res.json({ verify_sent: true, email: user.email });
 }));
 r.post('/login', ipLimit, accountFails.check, authLimit, h(async (req, res) => {
   try {
-    res.json({ user: await login(res, req.body.email, req.body.password) });
+    const { email, password } = validate(LoginBody, req.body);
+    res.json(await login(res, email, password));
   } catch (e) {
     if (e.status === 401) accountFails.fail(req);
     if (e.code === 'unverified') return res.status(403).json({ error: e.message, code: 'unverified' });
+    throw e;
+  }
+}));
+const mfaFails = failureLimit({ max: 10, key: (req) => `mfa|${req.ip}` });
+r.post('/login/mfa', ipLimit, mfaFails.check, h(async (req, res) => {
+  const { code } = validate(CodeBody, req.body);
+  try {
+    res.json(await loginMfa(req, res, code));
+  } catch (e) {
+    if (e.status === 401) mfaFails.fail(req);
+    if (e.code) return res.status(e.status || 400).json({ error: e.message, code: e.code });
     throw e;
   }
 }));
@@ -92,22 +109,23 @@ r.get('/public/track/:token', rateLimit({ max: 60 }), async (req, res, next) => 
 });
 
 // account links (public)
-r.post('/auth/forgot', mailLimit, h(async (req, res) => { await requestPasswordReset(req.body.email); res.json({ ok: true }); }));
+r.post('/auth/forgot', mailLimit, h(async (req, res) => { await requestPasswordReset(validate(ForgotBody, req.body).email); res.json({ ok: true }); }));
 r.get('/auth/check', h(async (req, res) => {
   const p = await peekToken(req.query.token, req.query.purpose === 'verify' ? 'verify' : req.query.invite ? 'invite' : 'reset');
   res.json({ ok: p.ok, reason: p.reason || null, email: p.ok ? p.token.email : null });
 }));
 r.post('/auth/reset', authLimit, h(async (req, res) => {
-  const { user, tenant } = await resetPassword(req.body.token, req.body.password);
+  const b = validate(ResetBody, req.body);
+  const { user, tenant } = await resetPassword(b.token, b.password);
   issue(res, user, tenant.id);
   res.json({ ok: true });
 }));
 r.post('/auth/verify', authLimit, h(async (req, res) => {
-  const { user, tenant } = await verifyEmail(req.body.token);
+  const { user, tenant } = await verifyEmail(validate(TokenBody, req.body).token);
   issue(res, user, tenant.id);
   res.json({ ok: true });
 }));
-r.post('/auth/resend-verification', mailLimit, h(async (req, res) => { await resendVerification(req.body.email); res.json({ ok: true }); }));
+r.post('/auth/resend-verification', mailLimit, h(async (req, res) => { await resendVerification(validate(ForgotBody, req.body).email); res.json({ ok: true }); }));
 r.post('/logout', h(async (req, res) => { await logout(req, res); res.json({ ok: true }); }));
 r.use('/billing/razorpay/webhook', billing.webhook);
 
@@ -128,16 +146,28 @@ r.get('/meta', (req, res) => res.json({ languages: LANGUAGES, permissions: PERMI
 
 // ---------- users ----------
 r.get('/users', h(async (req, res) => res.json(await listUsers())));
-r.post('/users', h(async (req, res) => res.json(await createUser(req.body))));
-r.put('/users/:id', h(async (req, res) => res.json(await updateUser(id(req), req.body, req.user))));
+r.post('/users', h(async (req, res) => res.json(await createUser(validate(NewUser, req.body)))));
+r.put('/users/:id', h(async (req, res) => res.json(await updateUser(id(req), validate(EditUser, req.body), req.user))));
 r.post('/users/:id/disable', h(async (req, res) => res.json(await setUserDisabled(id(req), true, req.user))));
 r.post('/users/:id/enable', h(async (req, res) => res.json(await setUserDisabled(id(req), false, req.user))));
 r.get('/roles', h(async (req, res) => res.json(await listRoles())));
-r.post('/roles', h(async (req, res) => res.json(await saveRole(null, req.body))));
-r.put('/roles/:key', h(async (req, res) => res.json(await saveRole(req.params.key, req.body))));
+r.post('/roles', h(async (req, res) => res.json(await saveRole(null, validate(RoleBody, req.body)))));
+r.put('/roles/:key', h(async (req, res) => res.json(await saveRole(req.params.key, validate(RoleBody, req.body)))));
 r.delete('/roles/:key', h(async (req, res) => res.json(await deleteRole(req.params.key))));
 r.get('/users/assignable', h(async (req, res) => res.json(await q('SELECT id, name, email FROM users WHERE disabled_at IS NULL ORDER BY name'))));
 r.post('/users/:id/resend-invite', h(async (req, res) => { await resendInvite(id(req)); res.json({ ok: true }); }));
+r.post('/users/:id/reset-mfa', h(async (req, res) => { await resetMfa(id(req)); res.json(await listUsers()); }));
+
+// ---------- my account: two-step sign-in ----------
+r.get('/account/security', h(async (req, res) => res.json(await securityView(req.user.id))));
+r.post('/account/mfa/setup', h(async (req, res) => res.json(await startSetup(req.user))));
+r.post('/account/mfa/enable', mfaLimit, h(async (req, res) => {
+  const { codes, user } = await enableMfa(req.user, validate(CodeBody, req.body).code);
+  issue(res, user, req.tenant.id); // this device stays signed in; others sign in again with a code
+  res.json({ recovery_codes: codes });
+}));
+r.post('/account/mfa/disable', mfaLimit, h(async (req, res) => { await disableMfa(req.user, validate(DisableMfaBody, req.body)); res.json(await securityView(req.user.id)); }));
+r.put('/settings/security', h(async (req, res) => { await saveSecurity(validate(SecurityBody, req.body)); res.json(await getAllPublic()); }));
 
 // ---------- settings ----------
 r.get('/settings', h(async (req, res) => res.json(await getAllPublic())));
@@ -189,8 +219,8 @@ async function saveMailbox(mbId, body) {
   if (!count.n && !cols.includes('is_default')) { cols.push('is_default'); vals.push(true); }
   return one(`INSERT INTO mailboxes(${cols.join(',')}) VALUES(${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`, vals);
 }
-r.post('/mailboxes', h(async (req, res) => res.json(publicMb(await saveMailbox(null, req.body)))));
-r.put('/mailboxes/:id', h(async (req, res) => res.json(publicMb(await saveMailbox(id(req), req.body)))));
+r.post('/mailboxes', h(async (req, res) => res.json(publicMb(await saveMailbox(null, validate(MailboxBody, req.body))))));
+r.put('/mailboxes/:id', h(async (req, res) => res.json(publicMb(await saveMailbox(id(req), validate(MailboxBody, req.body))))));
 r.delete('/mailboxes/:id', h(async (req, res) => { await q('UPDATE mailboxes SET active=false WHERE id=$1', [id(req)]); res.json({ ok: true }); }));
 r.post('/mailboxes/:id/test', h(async (req, res) => {
   const mb = await getMailbox(id(req));
@@ -288,7 +318,7 @@ r.post('/rfqs', h(async (req, res) => {
   await assertCanCreateRfq(req.tenant);
   const rfq = await createRfq(req.body, req.user.id);
   // price instantly from stored rate cards (never emails anyone)
-  try { rfq.rate_cards = await applyRateCards(rfq.id); } catch (e) { console.error('rate cards', e.message); }
+  try { rfq.rate_cards = await applyRateCards(rfq.id); } catch (e) { log.error('rate cards', e.message); }
   res.json(rfq);
 }));
 r.post('/rfqs/:id/apply-rate-cards', h(async (req, res) => res.json(await applyRateCards(id(req)))));
@@ -318,7 +348,7 @@ r.get('/rate-cards', h(async (req, res) => res.json(await listCards(req.query)))
 r.get('/history-template', h(async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="quayly-history-template.xlsx"');
-  res.send(historyTemplate());
+  res.send(await historyTemplate());
 }));
 r.post('/history/preview', upload.single('file'), h(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Choose an Excel file' });
@@ -334,7 +364,7 @@ r.post('/history/imports/:id/undo', h(async (req, res) => res.json(await undoImp
 r.get('/rate-cards-template', h(async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="rate-card-template.xlsx"');
-  res.send(templateWorkbook());
+  res.send(await templateWorkbook());
 }));
 r.post('/rate-cards/import', upload.single('file'), h(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Choose an Excel or CSV file' });
@@ -397,7 +427,7 @@ function validLines(lines) {
 r.post('/agent-quotes', h(async (req, res) => {
   const inv = await one('SELECT * FROM rfq_invites WHERE id=$1', [req.body.invite_id]);
   const qrow = await saveQuote({ ...req.body, rfq_id: inv.rfq_id, invite_id: inv.id, lines: validLines(req.body.lines), verified: true, source: 'manual' });
-  await rememberQuote(qrow.id).catch((e) => console.error('rate memory', e.message));
+  await rememberQuote(qrow.id).catch((e) => log.error('rate memory', e.message));
   await q("UPDATE rfq_invites SET status=CASE WHEN status IN ('pending','sent','reminded') THEN 'replied' ELSE status END, replied_at=coalesce(replied_at,now()) WHERE id=$1", [inv.id]);
   res.json(qrow);
 }));
@@ -413,7 +443,7 @@ r.put('/agent-quotes/:id', h(async (req, res) => {
         [qid, l.leg, l.charge_code, l.description || null, l.basis, Number(l.rate) || 0, (l.currency || 'USD').toUpperCase(), l.qty === '' || l.qty === undefined ? null : l.qty, b.verified !== false ? 1 : l.confidence ?? null, l.sort]);
     }
   }
-  if (b.verified !== false) await rememberQuote(qid).catch((e) => console.error('rate memory', e.message));
+  if (b.verified !== false) await rememberQuote(qid).catch((e) => log.error('rate memory', e.message));
   res.json({ ok: true });
 }));
 
@@ -435,7 +465,7 @@ r.get('/rfqs/:id/family', h(async (req, res) => {
 r.post('/rfqs/:id/duplicate', h(async (req, res) => {
   await assertCanCreateRfq(req.tenant);
   const rfq = await duplicateRfq(id(req), req.body, req.user.id);
-  try { await applyRateCards(rfq.id); } catch (e) { console.error('rate cards', e.message); }
+  try { await applyRateCards(rfq.id); } catch (e) { log.error('rate cards', e.message); }
   res.json(rfq);
 }));
 r.get('/customer-quotes/:id/pdf', h(async (req, res) => {

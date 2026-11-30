@@ -46,14 +46,23 @@ test('old .doc files get a clear message', async () => {
 });
 
 test('Excel attachments are read, every sheet (regression: worker failed under ESM)', async () => {
-  const { createRequire } = await import('node:module');
-  const XLSX = createRequire(import.meta.url)('xlsx');
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['PACKING LIST'], ['Description', 'Gross weight in kgs'], ['Quench tank', 2800]]), '40 FT OT 1');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Description', 'Gross weight in kgs'], ['Wash tank', 3000]]), '40 FT HC 1');
-  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  const { writeWorkbook } = await import('@integrata/server-kit');
+  const buf = await writeWorkbook([
+    { name: '40 FT OT 1', rows: [['PACKING LIST'], ['Description', 'Gross weight in kgs'], ['Quench tank', 2800]] },
+    { name: '40 FT HC 1', rows: [['Description', 'Gross weight in kgs'], ['Wash tank', 3000]] },
+  ]);
   const [b] = await blocksFor([{ filename: 'pl.xlsx', content_type: 'application/octet-stream', data: buf }]);
   assert.doesNotMatch(b.text, /could not read/);
   assert.match(b.text, /Sheet: 40 FT OT 1[\s\S]*Quench tank,2800/);
   assert.match(b.text, /Sheet: 40 FT HC 1[\s\S]*Wash tank,3000/);
+});
+
+test('old Excel (.xls) attachments are converted and read', async (t) => {
+  const { writeWorkbook, convert, officeAvailable } = await import('@integrata/server-kit');
+  if (!officeAvailable()) return t.skip('LibreOffice not installed here (it is in the Docker image)');
+  const xlsx = await writeWorkbook([{ name: 'Rates', rows: [['Port', 'Rate USD'], ['Nhava Sheva', 1450]] }]);
+  const xls = await convert(xlsx, 'xlsx', 'xls');
+  assert.ok(xls && xls.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])), 'made a real .xls');
+  const [b] = await blocksFor([{ filename: 'rates.xls', content_type: 'application/vnd.ms-excel', data: xls }]);
+  assert.match(b.text, /Nhava Sheva,1450/);
 });

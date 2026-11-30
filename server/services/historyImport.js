@@ -1,7 +1,7 @@
 // Import past business from Excel so the agent's skills (agent ranking, reply forecast, estimates,
 // margin advice, delay prediction, space planning, payment risk) learn from day one.
 // Parsing and checks: engines/historyImport.js. Each import is a batch that can be undone.
-import * as XLSX from 'xlsx';
+import { writeWorkbook } from '@integrata/server-kit';
 import { q, one, tx } from '../db.js';
 import { allSheetRows, normaliseRows } from '../lib/sheets.js';
 import { randomTag } from '../lib/crypto.js';
@@ -17,9 +17,9 @@ const err = (m, status = 400) => Object.assign(new Error(m), { status });
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
 
 // ---------------------------------------------------------------- template
-export function historyTemplate() {
-  const wb = XLSX.utils.book_new();
-  const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+export async function historyTemplate() {
+  const sheets = [];
+  const add = (name, rows) => sheets.push({ name, rows });
   add(SHEETS.enquiries, [COLUMNS.enquiries,
     ['ENQ-1041', '2026-05-04', 'Acme Exports', 'buyer@acme.in', 'FCL', 'Chennai', 'Hong Kong', 'Sriperumbudur', '', 'pickup, export_customs, freight', 'FOB', 'Auto parts', '', '', 18000, '', '1x40HC', 185000, 'INR', 'won', '', ''],
     ['ENQ-1042', '2026-05-06', 'Bright Garments', 'ops@bright.in', 'AIR', 'Chennai', 'Hong Kong', '', '', 'freight', '', 'Garments', 40, 'Carton', 620, 3.1, '', 1450, 'USD', 'lost', 'Price too high', 1380],
@@ -53,7 +53,7 @@ export function historyTemplate() {
     ['Jobs: one row per enquiry that became a shipment. eta_booked vs arrived_on teaches delay prediction; invoice and paid_on teach customer payment risk.'],
     ['Dates: YYYY-MM-DD or DD/MM/YYYY. Importing the same ref again replaces what the earlier import created for it.'],
   ]);
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  return writeWorkbook(sheets);
 }
 
 // ---------------------------------------------------------------- reading

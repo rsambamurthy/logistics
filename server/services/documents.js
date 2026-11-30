@@ -11,6 +11,7 @@ import { getSetting, getAiKey } from './settings.js';
 import { createPdf, letterhead, kvRows, boxes, table, finish } from '../lib/pdf.js';
 import { audit } from './audit.js';
 import { trackUrlFor } from './tracking.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const partyLines = (p) => (p && typeof p === 'object' ? [p.name, p.address, [p.contact, p.phone, p.email].filter(Boolean).join(' / '), p.tax_id && `Tax ID: ${p.tax_id}`].filter(Boolean).join('\n') : p || '');
@@ -326,7 +327,7 @@ export async function runDocCheck(jobId) {
       const blocks = await blocksFor([data]);
       f.extracted = blocks.length ? await readCommercialDoc({ job, kind: f.kind, blocks }) : {};
       await q('UPDATE job_files SET extracted=$1 WHERE id=$2', [JSON.stringify(f.extracted), f.id]);
-    } catch (e) { unread.push(f.filename); console.error('doc read failed', f.id, e.message); }
+    } catch (e) { unread.push(f.filename); log.error('doc read failed', f.id, e.message); }
   }
   const sources = files.filter((f) => f.extracted && Object.keys(f.extracted).length).map((f) => ({ key: `file:${f.id}`, name: `${DOC_NAMES[f.kind] || 'Document'} (${f.filename})`, fields: f.extracted }));
   const si = await one('SELECT data FROM shipping_instructions WHERE job_id=$1', [jobId]);

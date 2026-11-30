@@ -13,6 +13,7 @@ import { reviewConsolPlan } from './ai.js';
 import { audit } from './audit.js';
 import { shipOrWait } from './insights.js';
 import { createPdf, letterhead, kvRows, table, finish } from '../lib/pdf.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const blank = (v) => (v === '' || v === undefined ? null : v);
@@ -169,7 +170,7 @@ export async function updateConsol(id, body, user) {
   if (body.mawb !== undefined && blank(body.mawb) !== c.mawb) {
     await audit(user, 'consol.update', { entity: 'consol', entityId: id, summary: `${c.ref} MAWB/MBL set to ${body.mawb || '—'}` });
     // every house is tracked on the master number
-    for (const h of await q('SELECT id FROM jobs WHERE consol_id=$1', [id])) await ensureTracking(h.id).catch((e) => console.error('consol tracking', h.id, e.message));
+    for (const h of await q('SELECT id FROM jobs WHERE consol_id=$1', [id])) await ensureTracking(h.id).catch((e) => log.error('consol tracking', h.id, e.message));
   }
   return loadConsol(id);
 }
@@ -265,7 +266,7 @@ export async function setConsolStatus(id, { status, date, notify }, user) {
   if (status === 'closed' && !(await one('SELECT 1 FROM jobs WHERE consol_id=$1 LIMIT 1', [id]))) throw err('Add shipments before closing');
   await q('UPDATE consols SET status=$1, closed_at=CASE WHEN $1 IN (\'arrived\',\'cancelled\') THEN now() ELSE NULL END WHERE id=$2', [status, id]);
   if (status === 'departed' || status === 'arrived') {
-    for (const h of await q('SELECT id FROM jobs WHERE consol_id=$1', [id])) await setMilestone(h.id, { status, date, notify }).catch((e) => console.error('consol milestone', h.id, e.message));
+    for (const h of await q('SELECT id FROM jobs WHERE consol_id=$1', [id])) await setMilestone(h.id, { status, date, notify }).catch((e) => log.error('consol milestone', h.id, e.message));
   }
   await audit(user, 'consol.status', { entity: 'consol', entityId: id, summary: `${c.ref} ${status}` });
   return loadConsol(id);

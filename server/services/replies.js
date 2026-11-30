@@ -11,6 +11,7 @@ import { rememberQuote } from './rateCards.js';
 import { audit } from './audit.js';
 import { matchBooking, onBookingReply } from './jobs.js';
 import { matchJobCustomer, onCustomerJobEmail } from './documents.js';
+import { log } from '../lib/log.js';
 
 const addr = (a) => (a?.value || []).map((v) => v.address?.toLowerCase()).filter(Boolean);
 
@@ -62,7 +63,7 @@ async function maybeAutoParse(email) {
   if (!email.invite_id) return;
   const ai = await getSetting('ai');
   if (!ai.auto_parse) return;
-  parseEmail(email.id).catch((e) => console.error('AI parse failed', email.id, e.message));
+  parseEmail(email.id).catch((e) => log.error('AI parse failed', email.id, e.message));
 }
 
 /** From IMAP (mailparser output). */
@@ -81,9 +82,9 @@ export async function ingestInbound(mb, parsed) {
       messageId, inReplyTo: parsed.inReplyTo, from, to: addr(parsed.to).join(', '), cc: addr(parsed.cc).join(', '),
       subject: parsed.subject || '', text, html: typeof parsed.html === 'string' ? parsed.html : null, attachments: mailAttachments, at: parsed.date,
     });
-    onBookingReply(email).catch((e) => console.error('booking reply', e.message));
+    onBookingReply(email).catch((e) => log.error('booking reply', e.message));
     // an agent's invoice for the job: read it and check it against the quoted costs
-    q('SELECT id, filename, content_type FROM attachments WHERE email_id=$1', [email.id]).then((atts) => maybeReadInvoiceEmail(email, atts)).catch((e) => console.error('invoice check', e.message));
+    q('SELECT id, filename, content_type FROM attachments WHERE email_id=$1', [email.id]).then((atts) => maybeReadInvoiceEmail(email, atts)).catch((e) => log.error('invoice check', e.message));
     return email;
   }
   // the customer writing about a job (documents, draft approval)
@@ -94,7 +95,7 @@ export async function ingestInbound(mb, parsed) {
       messageId, inReplyTo: parsed.inReplyTo, from, to: addr(parsed.to).join(', '), cc: addr(parsed.cc).join(', '),
       subject: parsed.subject || '', text, html: typeof parsed.html === 'string' ? parsed.html : null, attachments: mailAttachments, at: parsed.date,
     });
-    onCustomerJobEmail(email).catch((e) => console.error('customer job email', e.message));
+    onCustomerJobEmail(email).catch((e) => log.error('customer job email', e.message));
     return email;
   }
   let { invite, rfqId, method } = await matchInvite({ subject: parsed.subject, text, inReplyTo: parsed.inReplyTo, references: parsed.references, from });
@@ -145,13 +146,13 @@ export async function ingestInbound(mb, parsed) {
   });
   if (kind === 'enquiry') {
     await createRfqFromEmail(email.id, { mailboxId: mb.id }).catch((e) => {
-      console.error('enquiry → RFQ failed', email.id, e.message);
+      log.error('enquiry → RFQ failed', email.id, e.message);
       return q("UPDATE emails SET parse_status='error', parse_error=$1 WHERE id=$2", [e.message.slice(0, 500), email.id]);
     });
     return (await one('SELECT * FROM emails WHERE id=$1', [email.id])) || email;
   }
   if (kind === 'rate_sheet') {
-    readRatesFromEmail(email.id).catch((e) => console.error('rate sheet read failed', email.id, e.message));
+    readRatesFromEmail(email.id).catch((e) => log.error('rate sheet read failed', email.id, e.message));
     return email;
   }
   await maybeAutoParse(email);
@@ -164,7 +165,7 @@ async function classifySafe(email) {
   try {
     return await classifyEmail(email);
   } catch (e) {
-    console.error('classify failed', e.message);
+    log.error('classify failed', e.message);
     return null;
   }
 }
@@ -224,7 +225,7 @@ export async function parseEmail(emailId) {
   await q("UPDATE emails SET parse_status='parsed' WHERE id=$1", [email.id]);
   const agentName = (await one('SELECT company FROM agents WHERE id=$1', [invite.agent_id]))?.company;
   await audit(null, 'Agent reply read by AI', { entity: 'agent_quote', entityId: quote.id, rfqId: rfq.id, summary: `${agentName}: ${result.lines.length} charge(s), confidence ${Math.round(result.confidence * 100)}%${verified ? '' : ' (needs review)'}` });
-  if (verified) await rememberQuote(quote.id).catch((e) => console.error('rate memory', e.message));
+  if (verified) await rememberQuote(quote.id).catch((e) => log.error('rate memory', e.message));
   return { status: 'parsed', quote };
 }
 

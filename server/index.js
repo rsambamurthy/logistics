@@ -5,26 +5,28 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { migrate } from './db.js';
 import api from './routes/api.js';
-import { pollAll } from './services/mail.js';
-import { autoRemind } from './services/rfq.js';
-import { forEachTenant } from './services/tenants.js';
-import { quoteHousekeeping } from './services/customerQuote.js';
 import { PRODUCT } from './lib/brand.js';
-import { lifecycleSweep } from './services/lifecycle.js';
-import { trackingSweep } from './services/tracking.js';
-import { delaySweep } from './services/delay.js';
 import { liveSideEffects } from './lib/runtime.js';
-import { securityHeaders } from './lib/security.js';
+import { securityHeaders, noStore, csrfGuard, healthHandler, errorHandler } from '@integrata/server-kit';
+import { log, logger } from './lib/log.js';
+import { pq } from './db.js';
+import { jobs, startJobs } from './jobs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(securityHeaders);
+// Security headers and the content policy from the Integrata server kit (map tiles come from OpenStreetMap over https).
+app.use(securityHeaders());
 app.use(express.json({ limit: '5mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
 
+// Railway / load balancer check: 200 only when the database answers. /healthz kept for older settings.
+app.get('/api/health', healthHandler({ check: () => pq('SELECT 1') }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
+// API answers are never cached; every write must come from Quayly's own pages (X-Requested-With), except the
+// Razorpay webhook, which is checked by its signature.
+app.use('/api', noStore, csrfGuard({ exempt: (p) => p === '/billing/razorpay/webhook' }));
 app.use('/api', api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
@@ -34,45 +36,29 @@ if (fs.existsSync(dist)) {
   app.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
+// Upload limits get Quayly's own wording; everything else goes to the kit's error handler (plain messages, no internals).
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File too large (15 MB maximum).' });
   if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'Too many files.' });
-  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large.' });
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request.' });
-  const status = err.status || 500;
-  if (status >= 500) console.error(err);
-  // never show internal error text (database messages, stack details) to the browser
-  res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : err.message || 'Error' });
+  next(err);
 });
+app.use(errorHandler({ logger }));
 
-const POLL_SECONDS = Number(process.env.MAIL_POLL_SECONDS || 60);
 const port = Number(process.env.PORT || 3000);
 
 (async () => {
   if (process.env.NODE_ENV === 'production' && (!process.env.APP_SECRET || process.env.APP_SECRET.length < 32)) throw new Error('APP_SECRET must be set (32+ characters) in production');
   await migrate();
-  app.listen(port, () => console.log(`${PRODUCT.name} listening on ${port}`));
-  if (!liveSideEffects()) {
-    console.log('Test copy: background jobs, mailbox polling and outgoing email are switched off (SIDE_EFFECTS=on to enable).');
-    return;
-  }
-  // background work runs once per tenant, inside that tenant's context
-  let busy = false;
-  setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    try { await forEachTenant(() => pollAll()); } catch (e) { console.error('poll', e.message); } finally { busy = false; }
-  }, POLL_SECONDS * 1000);
-  setInterval(() => forEachTenant(async () => { await autoRemind(); await quoteHousekeeping(); }).catch((e) => console.error('housekeeping', e.message)), 15 * 60 * 1000);
-  // live tracking: due shipments every 30 minutes (each provider call has a quota, so polling is per job setting)
-  setInterval(() => forEachTenant(() => trackingSweep()).catch((e) => console.error('tracking', e.message)), 30 * 60 * 1000);
-  setInterval(() => forEachTenant(() => delaySweep()).catch((e) => console.error('delay', e.message)), 60 * 60 * 1000);
-  // account emails (trial reminders, overdue notices): shortly after start, then hourly
-  const sweep = () => lifecycleSweep().then((n) => n && console.log(`lifecycle emails sent: ${n}`)).catch((e) => console.error('lifecycle', e.message));
-  setTimeout(sweep, 60 * 1000);
-  setInterval(sweep, 60 * 60 * 1000);
+  const server = app.listen(port, () => log.info(`${PRODUCT.name} listening on ${port}`));
+  // Background work (mailbox polling, reminders, tracking, delays, account emails) runs as pg-boss jobs: once per
+  // schedule across all instances, never overlapping — safe with 2+ replicas. Off on test copies (see runtime.js).
+  if (liveSideEffects()) await startJobs();
+  else log.info('Test copy: background jobs, mailbox polling and outgoing email are switched off (SIDE_EFFECTS=on to enable).');
+  const stop = async () => { server.close(); await jobs.stop().catch(() => {}); process.exit(0); };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 })().catch((e) => {
-  console.error('Startup failed', e);
+  log.error('Startup failed', e);
   process.exit(1);
 });

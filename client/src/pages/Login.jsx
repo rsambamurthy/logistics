@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { Button, Field, Input, Select } from '../components/ui.jsx';
 import { Brand, PRODUCT } from '../components/Brand.jsx';
+import { OtpInput } from '@integrata/ui';
 
 /** Sign in, sign up, forgot password and "check your email" screens. */
 export default function Login({ onDone }) {
@@ -11,6 +12,8 @@ export default function Login({ onDone }) {
   const [note, setNote] = useState('');
   const [unverified, setUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [recovery, setRecovery] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const go = (m) => { setMode(m); setErr(''); setNote(''); setUnverified(false); };
 
@@ -28,7 +31,19 @@ export default function Login({ onDone }) {
   };
   const submit = (e) => {
     e.preventDefault();
-    if (mode === 'signin') return run(async () => { await api.post('/login', f); onDone(); });
+    if (mode === 'signin') return run(async () => {
+      const r = await api.post('/login', { email: f.email, password: f.password });
+      if (r?.mfaRequired) { setCode(''); setRecovery(false); setMode('code'); } else onDone();
+    });
+    if (mode === 'code') return run(async () => {
+      try {
+        await api.post('/login/mfa', { code });
+        onDone();
+      } catch (x) {
+        if (/timed out/i.test(x.message)) setMode('signin');
+        throw x;
+      }
+    });
     if (mode === 'signup') return run(async () => { await api.post('/signup', f); setMode('sent'); setNote(`We've sent a confirmation link to ${f.email}. Open it to activate your account.`); });
     if (mode === 'forgot') return run(async () => { await api.post('/auth/forgot', { email: f.email }); setMode('sent'); setNote(`If ${f.email} has a Quayly account, a password reset link is on its way. It is valid for 1 hour.`); });
   };
@@ -44,6 +59,19 @@ export default function Login({ onDone }) {
             <div className="alert alert-info">{note}</div>
             <p className="small muted">Didn't get it? Check spam, or wait a minute and try again.</p>
             <Button type="button" variant="ghost" onClick={() => go('signin')}>Back to sign in</Button>
+          </>
+        ) : mode === 'code' ? (
+          <>
+            <p className="muted">{recovery ? 'Enter one of the recovery codes you saved when you set up two-step sign-in.' : 'Enter the 6-digit code from your authenticator app.'}</p>
+            {recovery
+              ? <Field label="Recovery code"><Input value={code} onChange={(e) => setCode(e.target.value)} autoFocus autoComplete="off" /></Field>
+              : <OtpInput value={code} onChange={setCode} autoFocus />}
+            {err && <div className="alert alert-error">{err}</div>}
+            <Button busy={busy} type="submit" disabled={recovery ? code.trim().length < 8 : code.length !== 6}>Verify</Button>
+            <div className="small muted center">
+              <button type="button" className="link" onClick={() => { setRecovery(!recovery); setCode(''); setErr(''); }}>{recovery ? 'Use the code from my app' : 'Lost your phone? Use a recovery code'}</button>
+              {' · '}<button type="button" className="link" onClick={() => go('signin')}>Back</button>
+            </div>
           </>
         ) : (
           <>

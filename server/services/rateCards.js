@@ -1,5 +1,5 @@
 // Rate cards: stored buy rates (own or a vendor's) that can price an RFQ without emailing anyone.
-import * as XLSX from 'xlsx';
+import { writeWorkbook } from '@integrata/server-kit';
 import { sheetRows, normaliseRows, toDate, num } from '../lib/sheets.js';
 import { q, one, tx } from '../db.js';
 import { priceFromCards, legPlaces } from '../engines/ratecards.js';
@@ -141,8 +141,7 @@ export async function applyRateCards(rfqId) {
 // ---------------- Excel / CSV import ----------------
 export const TEMPLATE_COLUMNS = ['card_name', 'vendor_email', 'leg', 'mode', 'origin', 'destination', 'carrier', 'valid_from', 'valid_to', 'transit_days', 'free_days', 'charge_code', 'description', 'basis', 'equipment', 'package_type', 'rate', 'currency', 'qty_from', 'qty_to', 'min_amount'];
 
-export function templateWorkbook() {
-  const wb = XLSX.utils.book_new();
+export async function templateWorkbook() {
   const rows = [
     TEMPLATE_COLUMNS,
     ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '2026-12-01', '2026-12-31', 9, 14, 'OFR', 'Ocean freight', 'per_container', '20GP', '', 450, 'USD', '', '', ''],
@@ -153,7 +152,6 @@ export function templateWorkbook() {
     ['MAA-HKG air', '', 'freight', 'AIR', 'Chennai, MAA', 'Hong Kong, HKG', 'CX', '2026-11-01', '2026-12-31', 1, '', 'AFR', 'Air freight 100-500kg', 'per_kg', '', '', 2.1, 'USD', 100, 500, 150],
     ['LCL handling MAA', '', 'origin_charges', 'LCL', 'Chennai, INMAA', '', '', '2026-11-01', '2027-03-31', '', '', 'CFS', 'CFS handling per pallet', 'per_package', '', 'Pallet', 350, 'INR', '', '', ''],
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Rates');
   const help = [
     ['How to fill this sheet'],
     ['One row per charge. Rows with the same card_name (and vendor_email) form one rate card. Importing a card with an existing name replaces it.'],
@@ -168,8 +166,7 @@ export function templateWorkbook() {
     ['basis codes', BASIS_CODES.join(', ')],
     ['charge codes', CHARGE_CODES.map((c) => `${c.code} (${c.name})`).join(', ')],
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(help), 'Help');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  return writeWorkbook([{ name: 'Rates', rows }, { name: 'Help', rows: help }]);
 }
 
 export async function importRateCards(buffer) {

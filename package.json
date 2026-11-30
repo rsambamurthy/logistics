@@ -14,7 +14,7 @@
     "test": "node --test server/tests/*.test.js"
   },
   "dependencies": {
-    "autocannon": "^8.0.0",
+    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/77245367ea9300b3475d0aead51e3799086b4805",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "express": "^4.21.0",
@@ -24,7 +24,9 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.0",
     "pdfkit": "^0.15.0",
-    "pg": "^8.13.0",
-    "xlsx": "^0.18.5"
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "autocannon": "^8.0.0"
   }
 }

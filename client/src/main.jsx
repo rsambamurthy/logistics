@@ -123,7 +123,7 @@ function App() {
   if (!session) return <Loading />;
   if (!session.user) return <Login onDone={load} />;
   const logout = async () => { await api.post('/logout'); setSession({}); };
-  // The workspace requires two-step sign-in and this user has not set it up: nothing else until they do.
+  // The workspace requires two-factor authentication and this user has not set it up: nothing else until they do.
   if (session.user.mfa_setup_required) return (
     <ToastProvider>
       <div className="login-bg"><div className="login card wide-login">

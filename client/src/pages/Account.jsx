@@ -9,16 +9,16 @@ export const twoStepApi = {
   disable: (body) => api.post('/account/mfa/disable', body),
 };
 
-/** My account (the user chip in the top bar): two-step sign-in. */
+/** My account (the user chip in the top bar): two-factor authentication. */
 export default function Account({ user, tenant, setupOnly, onChange }) {
   const sec = useLoad(() => api.get('/account/security'));
   const changed = () => { sec.reload(); onChange?.(); };
   return (
     <div className="narrow-page">
       <PageHeader title="My account" sub={`${user.email} · ${tenant?.name || ''}`} />
-      {setupOnly && <div className="alert alert-warning"><strong>{tenant?.name}</strong> requires two-step sign-in. Set it up below to continue.</div>}
+      {setupOnly && <div className="alert alert-warning"><strong>{tenant?.name}</strong> requires two-factor authentication. Set it up below to continue.</div>}
       {!sec.data ? <Loading /> : <TwoStepCard enabled={sec.data.mfa_enabled} required={sec.data.mfa_required} autoStart={setupOnly} api={twoStepApi} onChange={changed} />}
-      {sec.data?.mfa_enabled && !setupOnly && <p className="small muted">Recovery codes left: {sec.data.recovery_codes_left}. Lost your phone and codes? Ask an admin to reset two-step sign-in.</p>}
+      {sec.data?.mfa_enabled && !setupOnly && <p className="small muted">Recovery codes left: {sec.data.recovery_codes_left}. Lost your phone and codes? Ask an admin to reset two-factor authentication.</p>}
     </div>
   );
 }

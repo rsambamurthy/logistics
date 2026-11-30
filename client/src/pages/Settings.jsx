@@ -302,7 +302,7 @@ function PricingSettings({ data, onSaved }) {
 }
 
 
-/** Administration > Users: require two-step sign-in for everyone (as VendorGate's Sign-in settings). */
+/** Administration > Users: require two-factor authentication for everyone (as VendorGate's Sign-in settings). */
 function SignInSecurity() {
   const s = useLoad(() => api.get('/settings'));
   const [busy, run] = useAction();
@@ -310,8 +310,8 @@ function SignInSecurity() {
   const on = !!s.data.security?.require_mfa;
   return (
     <Card title="Sign-in security">
-      <Check label="Everyone must use two-step sign-in (a code from an authenticator app)" checked={on}
-        onChange={(v) => !busy && run('sec', async () => s.setData(await api.put('/settings/security', { require_mfa: v })), v ? 'Two-step sign-in is now required' : 'Two-step sign-in is now optional')} />
+      <Check label="Everyone must use two-factor authentication (a code from an authenticator app)" checked={on}
+        onChange={(v) => !busy && run('sec', async () => s.setData(await api.put('/settings/security', { require_mfa: v })), v ? 'Two-factor authentication is now required' : 'Two-factor authentication is now optional')} />
       <p className="small muted">When required, anyone who hasn't set it up is asked to do so at their next click, before they can continue. Each person can also turn it on for themselves from My account (click your name at the top).</p>
     </Card>
   );
@@ -332,12 +332,12 @@ function Users({ admin, me }) {
         { label: 'Name', render: (u) => <>{u.name}{u.id === me?.id && <span className="small muted"> (you)</span>}</> },
         { key: 'email', label: 'Email' },
         { label: 'Roles', render: (u) => <RolePills keys={u.roles?.length ? u.roles : [u.role]} roles={roles.data || []} /> },
-        { label: 'Status', render: (u) => <>{status(u)}{u.mfa_enabled && <> <Badge color="blue">two-step on</Badge></>}{u.disabled_at && <div className="small muted">by {u.disabled_by || 'an admin'}, {fmtDateTime(u.disabled_at)}</div>}</> },
+        { label: 'Status', render: (u) => <>{status(u)}{u.mfa_enabled && <> <Badge color="blue">two-factor on</Badge></>}{u.disabled_at && <div className="small muted">by {u.disabled_by || 'an admin'}, {fmtDateTime(u.disabled_at)}</div>}</> },
         { label: '', render: (u) => admin && (
           <div className="row gap-sm end wrap">
             {!u.disabled_at && <Button small variant="ghost" onClick={() => setEdit({ id: u.id, name: u.name, email: u.email, roles: u.roles?.length ? u.roles : [u.role], invited: !u.email_verified_at, self: u.id === me?.id })}>Edit</Button>}
             {!u.disabled_at && !u.email_verified_at && <Button small variant="ghost" busy={busy === `i${u.id}`} onClick={() => run(`i${u.id}`, () => api.post(`/users/${u.id}/resend-invite`), 'Invite sent again')}>Resend invite</Button>}
-            {!u.disabled_at && u.mfa_enabled && <Button small variant="ghost" onClick={() => setReset(u)}>Reset two-step</Button>}
+            {!u.disabled_at && u.mfa_enabled && <Button small variant="ghost" onClick={() => setReset(u)}>Reset two-factor</Button>}
             {!u.disabled_at && u.id !== me?.id && <Button small variant="ghost" onClick={() => setOff(u)}>Switch off</Button>}
             {u.disabled_at && <Button small variant="ghost" busy={busy === `on${u.id}`} onClick={() => run(`on${u.id}`, async () => list.setData(await api.post(`/users/${u.id}/enable`)), `${u.name} can sign in again`)}>Switch back on</Button>}
           </div>
@@ -372,8 +372,8 @@ function Users({ admin, me }) {
         </Modal>
       )}
       {reset && (
-        <Modal title={`Reset two-step sign-in for ${reset.name}?`} onClose={() => setReset(null)} footer={<Button busy={busy === 'rm'} onClick={() => run('rm', async () => { list.setData(await api.post(`/users/${reset.id}/reset-mfa`)); setReset(null); }, `Two-step sign-in reset for ${reset.name}`)}>Reset</Button>}>
-          <p>Use this when {reset.name} has lost their phone and their recovery codes. They are signed out everywhere and sign in with their password only; they set up two-step sign-in again from My account{' '}(straight away, if your workspace requires it).</p>
+        <Modal title={`Reset two-factor authentication for ${reset.name}?`} onClose={() => setReset(null)} footer={<Button busy={busy === 'rm'} onClick={() => run('rm', async () => { list.setData(await api.post(`/users/${reset.id}/reset-mfa`)); setReset(null); }, `Two-factor authentication reset for ${reset.name}`)}>Reset</Button>}>
+          <p>Use this when {reset.name} has lost their phone and their recovery codes. They are signed out everywhere and sign in with their password only; they set up two-factor authentication again from My account{' '}(straight away, if your workspace requires it).</p>
         </Modal>
       )}
       {off && (

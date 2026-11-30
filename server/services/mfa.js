@@ -1,4 +1,4 @@
-// Two-step sign-in for staff, as VendorGate does it: each user can turn it on; an admin can require it for everyone.
+// Two-factor authentication for staff, as VendorGate does it: each user can turn it on; an admin can require it for everyone.
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { newTotp, verifyTotp, HttpError } from '@integrata/server-kit';
@@ -20,7 +20,7 @@ export async function securityView(userId) {
 /** Start set-up: a new secret (stored encrypted, not yet in use) and a QR code to scan. */
 export async function startSetup(user) {
   const u = await one('SELECT mfa_enabled_at FROM users WHERE id=$1', [user.id]);
-  if (u?.mfa_enabled_at) throw new HttpError(409, 'Two-step sign-in is already on');
+  if (u?.mfa_enabled_at) throw new HttpError(409, 'Two-factor authentication is already on');
   const t = await newTotp({ issuer: `Quayly (${currentTenant()?.name || 'Quayly'})`, account: user.email });
   await q('UPDATE users SET totp_secret_enc=$1 WHERE id=$2', [encrypt(t.secret), user.id]);
   return { qr: t.qrDataUrl, secret: t.secret, otpauth_url: t.otpauthUrl };
@@ -29,7 +29,7 @@ export async function startSetup(user) {
 /** Finish set-up with the first code from the app. Returns ten one-time recovery codes (shown once). */
 export async function enable(user, code) {
   const u = await one('SELECT totp_secret_enc, mfa_enabled_at FROM users WHERE id=$1', [user.id]);
-  if (u?.mfa_enabled_at) throw new HttpError(409, 'Two-step sign-in is already on');
+  if (u?.mfa_enabled_at) throw new HttpError(409, 'Two-factor authentication is already on');
   if (!verifyTotp(decrypt(u?.totp_secret_enc), code)) throw new HttpError(400, 'That code didn’t match. Check the time on your phone and try again.');
   const codes = Array.from({ length: 10 }, () => crypto.randomBytes(5).toString('hex').toUpperCase());
   // other devices sign in again (with a code); the caller re-issues this device's session
@@ -39,7 +39,7 @@ export async function enable(user, code) {
 
 /** Turn it off with the password and a current code; refused while the workspace requires it. */
 export async function disable(user, { password, code }) {
-  if (await mfaRequired()) throw new HttpError(409, 'Your workspace requires two-step sign-in');
+  if (await mfaRequired()) throw new HttpError(409, 'Your workspace requires two-factor authentication');
   const u = await one('SELECT password_hash, totp_secret_enc FROM users WHERE id=$1', [user.id]);
   if (!u || !(await bcrypt.compare(password || '', u.password_hash)) || !verifyTotp(decrypt(u.totp_secret_enc), code)) throw new HttpError(400, 'Password or code is incorrect');
   await q("UPDATE users SET mfa_enabled_at=NULL, totp_secret_enc=NULL, mfa_recovery_hashes='{}' WHERE id=$1", [user.id]);
@@ -65,7 +65,7 @@ export async function resetFor(userId) {
   if (!u) throw new HttpError(404, 'User not found');
 }
 
-/** Administration > Sign-in: require two-step sign-in for everyone. */
+/** Administration > Sign-in: require two-factor authentication for everyone. */
 export async function saveSecurity({ require_mfa }) {
   return setSetting('security', { require_mfa: !!require_mfa });
 }

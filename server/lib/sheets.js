@@ -1,29 +1,22 @@
-// Reading spreadsheets from outside (agent emails, uploads) in a separate worker thread with a time limit.
-// The spreadsheet library has known issues with crafted files (prototype pollution, slow regular expressions);
-// a worker keeps any such effect out of the main server and is stopped if it runs too long.
-import { Worker } from 'node:worker_threads';
-import { createRequire } from 'node:module';
+// Reading spreadsheets from outside (agent emails, uploads) with the Integrata server kit (exceljs — the npm `xlsx`
+// package with known security issues is no longer used). Old .xls / .ods files are converted to .xlsx with
+// LibreOffice first (installed in the Docker image); without it they get a clear "save as .xlsx" message.
+import { readWorkbook, rowsAsObjects, sheetsAsCsv as kitSheetsAsCsv } from '@integrata/server-kit';
 
-const XLSX_PATH = createRequire(import.meta.url).resolve('xlsx');
-
-const WORKER = new URL('./sheetsWorker.cjs', import.meta.url);
-
-function run(buf, mode, sheet, timeoutMs = 15000) {
-  return new Promise((resolve, reject) => {
-    const w = new Worker(WORKER, { workerData: { buf, mode, sheet, xlsxPath: XLSX_PATH }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
-    const timer = setTimeout(() => { w.terminate(); reject(new Error('Spreadsheet took too long to read')); }, timeoutMs);
-    w.once('message', (m) => { clearTimeout(timer); w.terminate(); resolve(m); });
-    w.once('error', (e) => { clearTimeout(timer); reject(e); });
-    w.once('exit', (code) => { clearTimeout(timer); if (code) reject(new Error('Spreadsheet could not be read')); });
-  });
-}
+const asBuffer = (buf) => (Buffer.isBuffer(buf) ? buf : Buffer.from(buf));
 
 /** All sheets as CSV text: [{ name, csv }] */
-export const sheetsAsCsv = (buf) => run(buf, 'csv');
+export const sheetsAsCsv = (buf, filename) => kitSheetsAsCsv(asBuffer(buf), { filename });
 /** Rows (objects keyed by the header row) of the named sheet, else the first. Dates come back as ISO strings. */
-export const sheetRows = (buf, sheet) => run(buf, 'rows', sheet);
+export async function sheetRows(buf, sheet, filename) {
+  const all = await readWorkbook(asBuffer(buf), { filename });
+  const s = (sheet && all.find((x) => x.name === sheet)) || all[0];
+  return s ? rowsAsObjects(s) : [];
+}
 /** Every sheet's rows: { [sheetName]: rows }. */
-export const allSheetRows = (buf) => run(buf, 'all');
+export async function allSheetRows(buf, filename) {
+  return Object.fromEntries((await readWorkbook(asBuffer(buf), { filename })).map((s) => [s.name, rowsAsObjects(s)]));
+}
 
 // ---------------- reading cell values (shared by every Excel import) ----------------
 

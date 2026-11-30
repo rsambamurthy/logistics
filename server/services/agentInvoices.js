@@ -7,6 +7,7 @@ import { blocksFor } from './extract.js';
 import { readAgentInvoice } from './ai.js';
 import { getFx, getSetting, getAiKey } from './settings.js';
 import { audit } from './audit.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
@@ -136,6 +137,6 @@ export async function maybeReadInvoiceEmail(email, attachments) {
   if (!/invoice|\binv\b|debit note|\bd\/?n\b|tax invoice/i.test(text)) return;
   if (!(await getAiKey())) return;
   for (const a of attachments.filter((x) => /pdf|image/i.test(x.content_type || '') || /\.(pdf|png|jpe?g)$/i.test(x.filename || ''))) {
-    await readInvoice(email.job_id, { attachment_id: a.id }).catch((e) => console.error('invoice auto-read', email.id, e.message));
+    await readInvoice(email.job_id, { attachment_id: a.id }).catch((e) => log.error('invoice auto-read', email.id, e.message));
   }
 }

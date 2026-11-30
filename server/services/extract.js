@@ -4,8 +4,8 @@ import { docxText } from '../lib/docx.js';
 
 const MAX_TEXT = 60000;
 
-async function sheetToText(buf) {
-  const sheets = await sheetsAsCsv(buf);
+async function sheetToText(buf, filename) {
+  const sheets = await sheetsAsCsv(buf, filename);
   return sheets.map((x) => `--- Sheet: ${x.name} ---\n${x.csv}`).join('\n').slice(0, MAX_TEXT);
 }
 
@@ -39,7 +39,7 @@ export async function attachmentBlocks(att) {
   }
   if (/sheet|excel|csv/.test(type) || /\.(xlsx|xls|csv|ods)$/i.test(name)) {
     try {
-      return [{ type: 'text', text: `Attachment: ${name}\n${await sheetToText(data)}` }];
+      return [{ type: 'text', text: `Attachment: ${name}\n${await sheetToText(data, name)}` }];
     } catch (e) {
       return [{ type: 'text', text: `[Attachment ${name}: could not read spreadsheet: ${e.message}]` }];
     }

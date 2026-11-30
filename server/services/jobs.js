@@ -12,6 +12,7 @@ import { blocksFor } from './extract.js';
 import { parseBookingReply as aiReadBooking } from './ai.js';
 import { getFx, getSetting, getAiKey } from './settings.js';
 import { audit } from './audit.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const JOB_FIELDS = ['shipper', 'consignee', 'notify_party', 'cargo_ready_date', 'customer_ref', 'notes', 'atd', 'ata', 'invoice_no', 'invoice_date', 'invoice_amount', 'invoice_currency', 'due_date', 'paid_at'];
@@ -129,7 +130,7 @@ export async function setMilestone(jobId, { status, date, notify }) {
   }
   if (!MILESTONES.includes(status)) throw err('Unknown milestone');
   await applyMilestone(jobId, status, blank(date), { override: true });
-  if (status !== 'cancelled' && notify !== false) await notifyMilestone(jobId, status).catch((e) => console.error('milestone mail', e.message));
+  if (status !== 'cancelled' && notify !== false) await notifyMilestone(jobId, status).catch((e) => log.error('milestone mail', e.message));
   return loadJob(jobId);
 }
 

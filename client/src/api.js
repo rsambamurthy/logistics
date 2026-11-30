@@ -1,6 +1,7 @@
 // Single API client used by every page.
 async function request(method, url, body, isForm) {
-  const opts = { method, credentials: 'same-origin', headers: {} };
+  // X-Requested-With marks the call as Quayly's own: the server refuses writes without it (cross-site request forgery).
+  const opts = { method, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } };
   if (body !== undefined) {
     if (isForm) opts.body = body;
     else {

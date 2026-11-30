@@ -9,6 +9,7 @@ import { mailRequester, mailBookingAgent } from './requesterMail.js';
 import { milestoneEmail } from './templates.js';
 import { appUrl } from './systemMail.js';
 import { audit } from './audit.js';
+import { log } from '../lib/log.js';
 
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 export { providerList };
@@ -120,16 +121,16 @@ export async function applyTracking(jobId) {
     if (m) {
       await applyMilestone(jobId, m.status, m.date);
       await audit(null, `Job ${m.status} (from live tracking)`, { entity: 'job', entityId: jobId, rfqId: job.rfq_id, jobId, summary: job.ref });
-      await notifyMilestone(jobId, m.status).catch((e) => console.error('milestone mail', e.message));
+      await notifyMilestone(jobId, m.status).catch((e) => log.error('milestone mail', e.message));
     }
   }
   // ETA moved by more than the threshold since we last told the customer
   const eta = snaps.map(bestEta).filter(Boolean).sort().pop();
   if (eta) await q('UPDATE jobs SET first_eta=coalesce(first_eta,$1) WHERE id=$2', [eta, jobId]); // to learn lane punctuality
-  import('./delay.js').then((m) => m.assessJob(jobId)).catch((e) => console.error('delay assess', e.message));
+  import('./delay.js').then((m) => m.assessJob(jobId)).catch((e) => log.error('delay assess', e.message));
   const last = job.last_notified?.eta_value;
   if (eta && last && Math.abs(hoursBetween(last, eta)) >= Number(cfg.eta_change_hours || 24) && !['arrived', 'completed', 'cancelled'].includes((await one('SELECT status FROM jobs WHERE id=$1', [jobId])).status)) {
-    await notifyMilestone(jobId, 'eta', { previous_eta: last }).catch((e) => console.error('eta mail', e.message));
+    await notifyMilestone(jobId, 'eta', { previous_eta: last }).catch((e) => log.error('eta mail', e.message));
   } else if (eta && !last) {
     await q("UPDATE jobs SET last_notified = coalesce(last_notified,'{}'::jsonb) || jsonb_build_object('eta_value', $1::text) WHERE id=$2", [eta, jobId]);
   }
@@ -146,9 +147,9 @@ export async function trackingSweep() {
     await ensureTracking(j.id);
     const due = await q('SELECT id FROM tracking WHERE job_id=$1 AND active AND next_poll_at <= now()', [j.id]);
     for (const t of due) {
-      try { await refreshTracking(t.id); n++; } catch (e) { console.error('tracking', t.id, e.message); }
+      try { await refreshTracking(t.id); n++; } catch (e) { log.error('tracking', t.id, e.message); }
     }
-    if (due.length) await applyTracking(j.id).catch((e) => console.error('apply tracking', e.message));
+    if (due.length) await applyTracking(j.id).catch((e) => log.error('apply tracking', e.message));
   }
   return n;
 }
@@ -207,7 +208,7 @@ export async function notifyMilestone(jobId, kind, extra = {}) {
   await mailRequester(job.rfq_id, (c) => milestoneEmail({ ...c, job, kind, info, trackUrl }), { kind: `milestone_${kind}`, refSuffix: job.ref, jobId });
   if (job.notify_agents) {
     for (const b of await q("SELECT id FROM bookings WHERE job_id=$1 AND source<>'own' AND status<>'cancelled'", [jobId])) {
-      await mailBookingAgent(b.id, (c) => milestoneEmail({ ...c, customer: c.agent, job, kind, info, toAgent: true }), { kind: `milestone_${kind}` }).catch((e) => console.error('agent milestone', e.message));
+      await mailBookingAgent(b.id, (c) => milestoneEmail({ ...c, customer: c.agent, job, kind, info, toAgent: true }), { kind: `milestone_${kind}` }).catch((e) => log.error('agent milestone', e.message));
     }
   }
   const patch = { [kind]: new Date().toISOString(), ...(info.eta ? { eta_value: String(info.eta).replace('T', ' ').slice(0, 16) } : {}) };

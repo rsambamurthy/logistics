@@ -6,9 +6,13 @@ import crypto from 'node:crypto';
 import { getTenant, tenantForEmail, accessState, assertCanAddUser } from './services/tenants.js';
 import { sendInvite } from './services/accountTokens.js';
 import { permissionsFor, roleExists, rolesOf, setUserRoles } from './services/roles.js';
+import { log } from './lib/log.js';
+import { checkCode, mfaRequired } from './services/mfa.js';
 
 const SECRET = () => process.env.APP_SECRET || (process.env.NODE_ENV === 'production' ? null : 'dev-only-secret-change-me');
 const COOKIE = 'aq_session';
+const MFA_COOKIE = 'aq_mfa'; // password checked, waiting for the authenticator code (5 minutes)
+const cookieOpts = () => ({ httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
 const err = (msg, status) => Object.assign(new Error(msg), { status });
 
 export const isPlatformAdmin = (email) =>
@@ -16,7 +20,7 @@ export const isPlatformAdmin = (email) =>
 
 export function issue(res, user, tenantId) {
   const token = jwt.sign({ id: user.id, tid: tenantId, ep: user.session_epoch || 0 }, SECRET(), { expiresIn: '7d' });
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 7 * 864e5 });
+  res.cookie(COOKIE, token, { ...cookieOpts(), maxAge: 7 * 864e5 });
 }
 
 /** Sign out: the session token stops working everywhere it was copied (the user's other devices sign in again). */
@@ -26,7 +30,8 @@ export async function logout(req, res) {
     const tenant = await getTenant(p.tid).catch(() => null);
     if (tenant) await runAsTenant(tenant, () => q('UPDATE users SET session_epoch=session_epoch+1 WHERE id=$1', [p.id])).catch(() => null);
   }
-  res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
+  res.clearCookie(COOKIE, cookieOpts());
+  res.clearCookie(MFA_COOKIE, cookieOpts());
 }
 
 export async function login(res, email, password) {
@@ -39,19 +44,46 @@ export async function login(res, email, password) {
   // checked only after the password, so this message never reveals that an account exists
   if (u.disabled_at) throw err('Your access has been switched off. Ask your company admin.', 403);
   if (!u.email_verified_at) throw Object.assign(err('Please confirm your email first. Use the link we emailed you.', 403), { code: 'unverified' });
+  if (u.mfa_enabled_at) {
+    const pending = jwt.sign({ id: u.id, tid: tenant.id, ep: u.session_epoch || 0, mfa: 1 }, SECRET(), { expiresIn: '5m' });
+    res.cookie(MFA_COOKIE, pending, { ...cookieOpts(), maxAge: 5 * 60e3 });
+    return { mfaRequired: true };
+  }
   issue(res, u, tenant.id);
-  return { id: u.id, email: u.email, name: u.name, role: u.role };
+  return { user: { id: u.id, email: u.email, name: u.name, role: u.role } };
+}
+
+/** Second step of sign-in: the authenticator code (or a recovery code) for the pending sign-in. */
+export async function loginMfa(req, res, code) {
+  let p = null;
+  try { p = jwt.verify(req.cookies?.[MFA_COOKIE] || '', SECRET()); } catch { p = null; }
+  if (!p?.mfa) throw Object.assign(err('Your sign-in timed out. Enter your email and password again.', 401), { code: 'mfa_expired' });
+  const tenant = await getTenant(p.tid).catch(() => null);
+  if (!tenant || tenant.status === 'suspended') throw err('Account unavailable', 401);
+  return runAsTenant(tenant, async () => {
+    const u = await one('SELECT * FROM users WHERE id=$1', [p.id]);
+    if (!u || u.disabled_at || (u.session_epoch || 0) !== (p.ep || 0)) throw Object.assign(err('Your sign-in timed out. Enter your email and password again.', 401), { code: 'mfa_expired' });
+    const r = await checkCode(u.id, code);
+    if (!r.ok) throw err('That code didn’t match. Check the time on your phone and try again.', 401);
+    res.clearCookie(MFA_COOKIE, cookieOpts());
+    issue(res, u, tenant.id);
+    return { user: { id: u.id, email: u.email, name: u.name, role: u.role }, recovery_codes_left: r.recovery_codes_left };
+  });
 }
 
 function decode(req) {
   const t = req.cookies?.[COOKIE];
   if (!t) return null;
   try {
-    return jwt.verify(t, SECRET());
+    const p = jwt.verify(t, SECRET());
+    return p?.mfa ? null : p; // a half-finished (code pending) sign-in is never a session
   } catch {
     return null;
   }
 }
+
+// What a user who must still set up two-step sign-in may reach.
+export const MFA_SETUP_PATHS = /^\/(session|logout|account\/security|account\/mfa\/(setup|enable))$/;
 
 /** Authenticate, then continue the request inside the tenant's context. */
 export async function requireAuth(req, res, next) {
@@ -61,10 +93,16 @@ export async function requireAuth(req, res, next) {
   if (!tenant || tenant.status === 'suspended') return res.status(401).json({ error: 'Account unavailable' });
   runAsTenant(tenant, async () => {
     try {
-      const u = await one('SELECT id,email,name,role,session_epoch,disabled_at FROM users WHERE id=$1', [p.id]);
+      const u = await one('SELECT id,email,name,role,session_epoch,disabled_at,mfa_enabled_at FROM users WHERE id=$1', [p.id]);
       if (!u || u.disabled_at || (u.session_epoch || 0) !== (p.ep || 0)) return res.status(401).json({ error: 'Not signed in' });
       delete u.session_epoch;
       delete u.disabled_at;
+      u.mfa_enabled = !!u.mfa_enabled_at;
+      delete u.mfa_enabled_at;
+      u.mfa_setup_required = !u.mfa_enabled && (await mfaRequired());
+      if (u.mfa_setup_required && !MFA_SETUP_PATHS.test(req.path)) {
+        return res.status(403).json({ error: 'Your workspace requires two-step sign-in. Set it up to continue.', code: 'mfa_setup_required' });
+      }
       const roles = await rolesOf(u.id);
       req.user = { ...u, roles, platform_admin: isPlatformAdmin(u.email), perms: await permissionsFor(roles) };
       req.tenant = tenant;
@@ -123,7 +161,7 @@ export async function resendInvite(userId) {
 }
 
 export async function listUsers() {
-  return q(`SELECT id,email,name,role,created_at,email_verified_at,disabled_at,disabled_by,
+  return q(`SELECT id,email,name,role,created_at,email_verified_at,disabled_at,disabled_by,mfa_enabled_at IS NOT NULL AS mfa_enabled,
     coalesce((SELECT array_agg(role_key ORDER BY role_key) FROM user_roles ur WHERE ur.user_id=users.id), '{}') AS roles
     FROM users ORDER BY disabled_at IS NOT NULL, id`);
 }
@@ -172,7 +210,7 @@ export async function updateUser(userId, { name, role, roles, email }, actor) {
   await q(`UPDATE users SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(', ')} WHERE id=$${keys.length + 1}`, [...keys.map((k) => patch[k]), userId]);
   if (newEmail) {
     await pq('UPDATE accounts SET email=$1 WHERE tenant_id=$2 AND user_id=$3', [newEmail, t.id, userId]);
-    await sendInvite({ email: newEmail, tenantId: t.id, userId, name: patch.name || u.name, company: t.name }).catch((e) => console.error('invite', e.message));
+    await sendInvite({ email: newEmail, tenantId: t.id, userId, name: patch.name || u.name, company: t.name }).catch((e) => log.error('invite', e.message));
   }
   return listUsers();
 }

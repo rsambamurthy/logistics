@@ -6,6 +6,7 @@ import { simpleParser } from 'mailparser';
 import { q, one } from '../db.js';
 import { decrypt } from '../lib/crypto.js';
 import { ingestInbound } from './replies.js';
+import { log } from '../lib/log.js';
 
 export async function getMailbox(id) {
   const mb = id ? await one('SELECT * FROM mailboxes WHERE id=$1', [id]) : await one('SELECT * FROM mailboxes WHERE active ORDER BY is_default DESC, id LIMIT 1');
@@ -97,7 +98,7 @@ function imapClient(mb) {
     socketTimeout: 60000,
   });
   // Without a listener, a socket error emitted outside an awaited call crashes the process.
-  client.on('error', (e) => console.error(`mailbox ${mb.label || mb.id} IMAP connection error:`, imapErrorMessage(e)));
+  client.on('error', (e) => log.error(`mailbox ${mb.label || mb.id} IMAP connection error:`, imapErrorMessage(e)));
   return client;
 }
 
@@ -138,9 +139,9 @@ export async function pollMailbox(mb) {
           try {
             const email = await ingestInbound(mb, parsed);
             count++;
-            console.log(`mailbox ${mb.label || mb.id}: ${inboundSummary(parsed, email, mb)}`);
+            log.info(`mailbox ${mb.label || mb.id}: ${inboundSummary(parsed, email, mb)}`);
           } catch (e) {
-            console.error('ingest failed', uid, e.message);
+            log.error('ingest failed', uid, e.message);
           }
         }
         lastUid = uid;
@@ -170,9 +171,9 @@ export async function pollAll() {
       if (!canReceive(mb)) continue;
       try {
         const n = await pollMailbox(mb);
-        if (n) console.log(`mailbox ${mb.label}: ${n} new message(s)`);
+        if (n) log.info(`mailbox ${mb.label}: ${n} new message(s)`);
       } catch (e) {
-        console.error(`mailbox ${mb.label} poll error:`, e.message);
+        log.error(`mailbox ${mb.label} poll error:`, e.message);
       }
     }
   } finally {

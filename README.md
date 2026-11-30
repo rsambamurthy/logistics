@@ -21,7 +21,9 @@ Quote sourcing and comparison for C&F agents. Send one RFQ to many partner agent
 | `DATABASE_URL` | Postgres connection |
 | `APP_SECRET` | Signs sessions and encrypts stored mailbox/AI passwords |
 | `ANTHROPIC_API_KEY` | Optional; can be set in the app instead |
-| `MAIL_POLL_SECONDS` | IMAP check interval (default 60) |
+| `MAIL_POLL_SECONDS` | IMAP check interval (default 60; rounded to whole minutes) |
+| `JOBS_ENABLED` | `false` turns off background jobs (pg-boss, schema `pgboss`) on this instance |
+| `LOG_LEVEL` | pino log level (default `info`) |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated emails that see the Integrata admin console (tenants, plans) |
 | `TRIAL_DAYS` | Free trial length for new sign-ups (default 14) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay API keys for subscriptions |
@@ -33,6 +35,12 @@ Quote sourcing and comparison for C&F agents. Send one RFQ to many partner agent
 ## Multi-tenancy
 Each company (tenant) has its own Postgres schema (`t_<slug>`); platform tables (`tenants`, `plans`, `accounts`, `billing_events`) live in `public`.
 Every request and background job runs inside its tenant's context (`runAsTenant`), with `search_path` set to that schema only.
+Schema changes are numbered SQL files in `server/migrations/platform` (public) and `server/migrations/tenant` (each tenant);
+each runs once per schema at start-up and is recorded in that schema's `schema_migrations`.
+
+## Deploy
+Railway builds the `Dockerfile` (Node 22, LibreOffice Calc for old Excel files) and checks `/api/health`.
+Several instances are safe: migrations take a lock and each background job runs on one instance only.
 
 ## Run locally
 ```

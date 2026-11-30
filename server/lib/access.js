@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { one } from '../db.js';
 import { can } from '../engines/permissions.js';
 import { recordOf } from './records.js';
+import { log } from './log.js';
 
 // "METHOD /path" (as declared in the routers, relative to /api) -> rule.
 // perm: a permission, a list (any one of them is enough) or 'any' (every signed-in user).
@@ -25,6 +26,12 @@ export const ROUTES = {
   'POST /users/:id/disable': { perm: 'users.manage' },
   'POST /users/:id/enable': { perm: 'users.manage' },
   'POST /users/:id/resend-invite': { perm: 'users.manage' },
+  'POST /users/:id/reset-mfa': { perm: 'users.manage' },
+  'GET /account/security': { perm: 'any' },
+  'POST /account/mfa/setup': { perm: 'any' },
+  'POST /account/mfa/enable': { perm: 'any' },
+  'POST /account/mfa/disable': { perm: 'any' },
+  'PUT /settings/security': { perm: 'users.manage' },
   'GET /roles': { perm: ['users.manage', 'settings.manage'] }, // approval levels in Pricing pick a role
   'POST /roles': { perm: 'users.manage' },
   'PUT /roles/:key': { perm: 'users.manage' },
@@ -252,7 +259,7 @@ export async function authorize(req, res, next) {
     const perms = req.user?.perms || [];
     const m = matchRoute(req.method, req.path);
     if (!m) {
-      console.error(`access: no rule for ${req.method} ${req.path}`);
+      log.error(`access: no rule for ${req.method} ${req.path}`);
       return deny(res);
     }
     const { perm, via, costs, special } = m.rule;

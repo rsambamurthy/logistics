@@ -41,8 +41,11 @@ import { PERMISSION_GROUPS } from '../engines/permissions.js';
 import billing from './billing.js';
 import platform from './platform.js';
 import { log } from '../lib/log.js';
-import { validate } from '@integrata/server-kit';
-import { LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
+import { appUrl } from '../services/systemMail.js';
+import { validate, z } from '@integrata/server-kit';
+import { ProjectionList, ProjectionStatus, KeyBody, LinkBody, LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
+import { listProjections, expectedCount, getProjection, rfqFromProjection, setStatus as setProjectionStatus } from '../services/projections.js';
+import { listKeys, createKey, revokeKey, listLinks, createLink, updateLink, newLinkSecret, deleteLink } from '../services/apiAccess.js';
 import { securityView, startSetup, enable as enableMfa, disable as disableMfa, resetFor as resetMfa, saveSecurity } from '../services/mfa.js';
 
 const r = express.Router();
@@ -168,6 +171,25 @@ r.post('/account/mfa/enable', mfaLimit, h(async (req, res) => {
 }));
 r.post('/account/mfa/disable', mfaLimit, h(async (req, res) => { await disableMfa(req.user, validate(DisableMfaBody, req.body)); res.json(await securityView(req.user.id)); }));
 r.put('/settings/security', h(async (req, res) => { await saveSecurity(validate(SecurityBody, req.body)); res.json(await getAllPublic()); }));
+
+// ---------- expected shipments (purchase orders from buyers' VendorGate or the API) ----------
+r.get('/shipment-projections', h(async (req, res) => {
+  const { status, page } = validate(ProjectionList, req.query);
+  res.json(await listProjections({ status, page, pageSize: 50 }));
+}));
+r.get('/shipment-projections/count', h(async (req, res) => res.json({ n: await expectedCount() })));
+r.get('/shipment-projections/:id', h(async (req, res) => res.json(await getProjection(id(req)))));
+r.post('/shipment-projections/:id/rfq', h(async (req, res) => res.json(await rfqFromProjection(id(req), req.user.id))));
+r.post('/shipment-projections/:id/status', h(async (req, res) => res.json(await setProjectionStatus(id(req), validate(ProjectionStatus, req.body).status))));
+
+// ---------- integrations: API keys and links from a buyer's VendorGate ----------
+r.get('/integrations', h(async (req, res) => res.json({ keys: await listKeys(req.tenant.id), links: await listLinks(req.tenant.id), base: `${process.env.APP_URL ? appUrl() : `${req.protocol}://${req.get('host')}`}/api/v1` })));
+r.post('/integrations/api-keys', h(async (req, res) => res.status(201).json(await createKey(req.tenant.id, validate(KeyBody, req.body).name, req.user.name || req.user.email))));
+r.delete('/integrations/api-keys/:id', h(async (req, res) => { await revokeKey(req.tenant.id, id(req)); res.json({ ok: true }); }));
+r.post('/integrations/links', h(async (req, res) => res.status(201).json(await createLink(req.tenant.id, validate(LinkBody, req.body), req.user.name || req.user.email))));
+r.patch('/integrations/links/:id', h(async (req, res) => res.json(await updateLink(req.tenant.id, id(req), validate(LinkBody.partial().extend({ active: z.boolean().optional() }), req.body)))));
+r.post('/integrations/links/:id/secret', h(async (req, res) => res.json(await newLinkSecret(req.tenant.id, id(req)))));
+r.delete('/integrations/links/:id', h(async (req, res) => { await deleteLink(req.tenant.id, id(req)); res.json({ ok: true }); }));
 
 // ---------- settings ----------
 r.get('/settings', h(async (req, res) => res.json(await getAllPublic())));

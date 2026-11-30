@@ -27,6 +27,13 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - zod (`lib/schemas.js`) covers sign-in, sign-up, users, roles, sign-in security and mailboxes; business routes still
   check input in their services and move to zod route by route.
 - Rate limits are in memory per instance (`lib/rateLimit.js`).
+- Public API `/api/v1` (`routes/v1.js`) through `@integrata/api-kit`: keys `qy_…`, Idempotency-Key, OpenAPI at
+  `/api/v1/openapi.json`; keys, idempotency answers and inbound links are platform tables (`services/apiAccess.js`,
+  `migrations/platform/002_api.sql`) because they must find their workspace.
+- Expected shipments (`shipment_projections`, `services/projections.js`): purchase orders from a buyer's VendorGate
+  (signed events to `/api/v1/inbound/vendorgate/<token>`, set up under Administration → Integrations) or
+  `POST /api/v1/shipment-projections`. Event data is checked with the kit's shared contracts (`PurchaseOrderData`,
+  `ShipmentData`) — never re-type that shape here. Screen `pages/ExpectedShipments.jsx` ("Make RFQ" → `rfqFromProjection`).
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

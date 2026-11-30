@@ -14,7 +14,8 @@
     "test": "node --test server/tests/*.test.js"
   },
   "dependencies": {
-    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/aba75c5ae4bbf0074054c1033ec1a676a921e9c7",
+    "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/e18591d9ae533cd881b5911512915d6aa9b87068",
+    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/e3931901737aed404a34a2e3d4b6d74216b027e7",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "express": "^4.21.0",

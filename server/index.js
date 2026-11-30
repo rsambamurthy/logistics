@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { migrate } from './db.js';
 import api from './routes/api.js';
+import v1 from './routes/v1.js';
 import { PRODUCT } from './lib/brand.js';
 import { liveSideEffects } from './lib/runtime.js';
 import { securityHeaders, noStore, csrfGuard, healthHandler, errorHandler } from '@integrata/server-kit';
@@ -27,6 +28,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true }));
 // API answers are never cached; every write must come from Quayly's own pages (X-Requested-With), except the
 // Razorpay webhook, which is checked by its signature.
 app.use('/api', noStore, csrfGuard({ exempt: (p) => p === '/billing/razorpay/webhook' }));
+app.use('/api/v1', v1);
 app.use('/api', api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

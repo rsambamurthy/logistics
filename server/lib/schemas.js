@@ -34,3 +34,8 @@ export const MailboxBody = z.object({
   imap_host: optText(200), imap_port: port, imap_secure: flag, imap_user: optText(200), imap_pass: z.string().max(500).optional(), imap_folder: optText(200),
   is_default: flag, active: flag,
 });
+
+export const ProjectionList = z.object({ status: z.enum(['expected', 'ready', 'shipped', 'cancelled']).optional(), page: z.coerce.number().int().min(1).default(1) });
+export const ProjectionStatus = z.object({ status: z.enum(['expected', 'ready', 'shipped', 'cancelled']) });
+export const KeyBody = z.object({ name: text(80).min(2, 'Give the key a name') });
+export const LinkBody = z.object({ name: text(120).min(2, 'Give the link a name'), customer_id: z.union([z.coerce.number().int().positive(), z.null()]).optional() });

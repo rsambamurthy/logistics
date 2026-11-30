@@ -12,6 +12,7 @@ import { LogoMark, PRODUCT } from './components/Brand.jsx';
 import { AppFrame, NavIcon, setProduct } from '@integrata/ui';
 import Login from './pages/Login.jsx';
 import Account from './pages/Account.jsx';
+import ExpectedShipments from './pages/ExpectedShipments.jsx';
 import AccountLink from './pages/AccountLink.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import RfqNew from './pages/RfqNew.jsx';
@@ -36,27 +37,30 @@ function settingsGroups(user) {
   return groups.filter((g) => g.items.length);
 }
 
-/** Unmatched mail waiting, refreshed every minute and on each page change. */
-function useUnmatched(enabled, pathname) {
+/** A sidebar count (e.g. unmatched mail), refreshed every minute and on each page change. */
+function useCount(url, enabled, pathname) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!enabled) return undefined;
-    const get = () => document.visibilityState === 'visible' && api.get('/inbox/count').then((r) => setN(r.n)).catch(() => {});
+    const get = () => document.visibilityState === 'visible' && api.get(url).then((r) => setN(r.n)).catch(() => {});
     get();
     const t = setInterval(get, 60000);
     return () => clearInterval(t);
-  }, [enabled, pathname]);
+  }, [url, enabled, pathname]);
   return n;
 }
+const useUnmatched = (enabled, pathname) => useCount('/inbox/count', enabled, pathname);
 
 function Shell({ user, tenant, access, onLogout }) {
   const perms = user.perms || [];
   const can = (p) => perms.includes(p);
   const { pathname } = useLocation();
   const unmatched = useUnmatched(can('inbox.view'), pathname);
+  const expected = useCount('/shipment-projections/count', can('rfqs.view'), pathname);
   const single = [
     { to: '/', label: 'RFQs', icon: 'rfqs', end: true, show: can('rfqs.view') },
     { to: '/rfqs/new', label: 'New RFQ', icon: 'plus', end: true, show: can('rfqs.edit') },
+    { to: '/expected-shipments', label: 'Expected shipments', icon: 'orders', show: can('rfqs.view'), count: expected, countLabel: 'purchase orders without an RFQ' },
     { to: '/jobs', label: 'Jobs', icon: 'jobs', show: can('jobs.view') },
     { to: '/consols', label: 'Consolidation', icon: 'consol', show: can('jobs.view') && can('data.all') },
     { to: '/inbox', label: 'Unmatched mail', icon: 'mail', show: can('inbox.view'), count: unmatched, countLabel: 'emails waiting' },
@@ -80,6 +84,7 @@ function Shell({ user, tenant, access, onLogout }) {
           <Route path="/" element={<Dashboard />} />
           <Route path="/rfqs/new" element={<RfqNew />} />
           <Route path="/rfqs/:id" element={<RfqDetail />} />
+          <Route path="/expected-shipments" element={<ExpectedShipments />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
           <Route path="/consols" element={<Consols />} />

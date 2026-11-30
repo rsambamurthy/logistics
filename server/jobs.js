@@ -1,5 +1,6 @@
 // Background work as pg-boss jobs (Integrata server kit): each schedule fires once across all running instances and
 // a run never overlaps the previous one, so Quayly can run on several replicas without sending anything twice.
+import { dropOldIdempotencyKeys } from './services/apiAccess.js';
 import { createJobs } from '@integrata/server-kit';
 import { logger } from './lib/log.js';
 import { pollAll } from './services/mail.js';
@@ -17,7 +18,7 @@ jobs.defineJob('mail.poll', () => forEachTenant(() => pollAll()), { policy: 'sin
 jobs.defineJob('quotes.housekeeping', () => forEachTenant(async () => { await autoRemind(); await quoteHousekeeping(); }), { policy: 'singleton', retryLimit: 1 });
 jobs.defineJob('tracking.sweep', () => forEachTenant(() => trackingSweep()), { policy: 'singleton', retryLimit: 1, expireInSeconds: 900 });
 jobs.defineJob('delay.sweep', () => forEachTenant(() => delaySweep()), { policy: 'singleton', retryLimit: 1 });
-jobs.defineJob('lifecycle.sweep', async () => { const n = await lifecycleSweep(); if (n) logger.info(`lifecycle emails sent: ${n}`); }, { policy: 'singleton', retryLimit: 1 });
+jobs.defineJob('lifecycle.sweep', async () => { const n = await lifecycleSweep(); if (n) logger.info(`lifecycle emails sent: ${n}`); await dropOldIdempotencyKeys(); }, { policy: 'singleton', retryLimit: 1 });
 
 /** Mailboxes every MAIL_POLL_SECONDS (whole minutes, at least one), the rest as before: 15 / 30 / 60 minutes. */
 export function schedules() {

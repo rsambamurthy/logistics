@@ -38,6 +38,11 @@ Every request and background job runs inside its tenant's context (`runAsTenant`
 Schema changes are numbered SQL files in `server/migrations/platform` (public) and `server/migrations/tenant` (each tenant);
 each runs once per schema at start-up and is recorded in that schema's `schema_migrations`.
 
+## Public API and links
+- `/api/v1` with a workspace API key (`Authorization: Bearer qy_…`, Administration → Integrations); description at `/api/v1/openapi.json`.
+- A customer's VendorGate sends purchase orders as signed events to the address shown under Administration → Integrations →
+  Customers on VendorGate; they appear under **Expected shipments**, where an RFQ can be made from each.
+
 ## Deploy
 Railway builds the `Dockerfile` (Node 22, LibreOffice Calc for old Excel files) and checks `/api/health`.
 Several instances are safe: migrations take a lock and each background job runs on one instance only.

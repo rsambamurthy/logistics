@@ -147,7 +147,7 @@ export default function CustomerQuoteTab({ data, selection, reload, goCompare })
             {can('costs.view') && preview?.options?.[0]?.totals?.buy > 0 && <MarginAdvice rfqId={rfq.id} buy={preview.options[0].totals.buy} current={opts.margin_pct} currency={preview.currency} onUse={(m) => setOpts({ ...opts, margin_pct: m })} />}
             {preview?.error && <ErrorBox error={preview.error} />}
             {preview?.changes?.length > 0 && (
-              <div className="alert alert-amber small"><b>Revision of {preview.previous.ref}.</b> Changes:<ul>{preview.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
+              <div className="alert alert-warning small"><b>Revision of {preview.previous.ref}.</b> Changes:<ul>{preview.changes.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
             )}
             {preview?.options?.map((o, oi) => (
               <div key={oi} className="option-block">
@@ -172,7 +172,7 @@ export default function CustomerQuoteTab({ data, selection, reload, goCompare })
                 </div>
               </div>
             ))}
-            {below && <div className="alert alert-amber">Margin is below {approval.below_pct}%, so it needs approval by the <b>{approval.role_name}</b> role. {canApprove ? 'You hold that role and can approve it now.' : 'It will be sent to them for approval.'}</div>}
+            {below && <div className="alert alert-warning">Margin is below {approval.below_pct}%, so it needs approval by the <b>{approval.role_name}</b> role. {canApprove ? 'You hold that role and can approve it now.' : 'It will be sent to them for approval.'}</div>}
             {preview?.options && <div className="row end"><Button busy={busy === 'save'} onClick={save}>{below ? (canApprove ? 'Approve & create quotation' : 'Request approval') : 'Create quotation'}</Button></div>}
           </div>
         )}
@@ -203,7 +203,7 @@ export default function CustomerQuoteTab({ data, selection, reload, goCompare })
             {
               label: '', render: (r) => (
                 <div className="row gap-sm wrap">
-                  <a className="btn btn-ghost btn-sm" href={`/api/customer-quotes/${r.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+                  <a className="btn btn-secondary btn-sm" href={`/api/customer-quotes/${r.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
                   {r.approval_status === 'pending' && r.can_approve && <>
                     <Button small busy={busy === `ap${r.id}`} onClick={() => run(`ap${r.id}`, async () => { await api.post(`/customer-quotes/${r.id}/approval`, { approve: true }); await reload(); }, 'Approved')}>Approve</Button>
                     <Button small variant="ghost" onClick={() => { const note = prompt('Reason for not approving?') ?? ''; run(`rj${r.id}`, async () => { await api.post(`/customer-quotes/${r.id}/approval`, { approve: false, note }); await reload(); }, 'Not approved'); }}>Reject</Button>

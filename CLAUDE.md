@@ -19,7 +19,12 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - Status values are lower case in the database; the public API maps them to the glossary's UPPER_SNAKE codes.
 - Pending (rollout step 3): CSRF guard, staff MFA, zod, pino, pg-boss instead of `setInterval`, exceljs instead of `xlsx`,
   versioned migrations, Dockerfile with `/api/health`.
-- Pending (step 2): the copied `AppFrame.jsx`, `ui.jsx` and frame CSS are replaced by `@integrata/ui`;
-  the "Settings" menu becomes "Administration".
+- `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
+  spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
+  names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).
+- Quayly's own CSS keeps its colour names (`--blue`, `--navy`, `--amber`…) as aliases of the kit's `--ig-*` tokens;
+  new CSS uses `--ig-*`. Class names follow meaning: `alert-error / -warning / -info / -success`, `btn-secondary`.
+- Business Partners and Pricing are their own sidebar groups next to Administration (master data used daily);
+  the Standard would put them inside Administration — to decide with the product owner.
 
 See README.md for structure, environment and multi-tenancy.

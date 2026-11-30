@@ -26,8 +26,8 @@ export function ConsolStats({ e, currency, capacity }) {
 /** One line telling the desk what still fits for free. */
 export function FreeSpace({ e }) {
   if (!e || e.mode === 'LCL') return null;
-  if (e.freeWeight > 0) return <div className="alert alert-green small">Volume is paid for: up to <b>{n2(e.freeWeight)} kg</b> of dense cargo can still be added at no extra carrier cost.</div>;
-  if (e.freeVolumeKg > 0) return <div className="alert alert-green small">Weight is paid for: bulky cargo up to <b>{n2(e.freeVolumeKg)} volume kg</b> can still be added at no extra carrier cost.</div>;
+  if (e.freeWeight > 0) return <div className="alert alert-success small">Volume is paid for: up to <b>{n2(e.freeWeight)} kg</b> of dense cargo can still be added at no extra carrier cost.</div>;
+  if (e.freeVolumeKg > 0) return <div className="alert alert-success small">Weight is paid for: bulky cargo up to <b>{n2(e.freeVolumeKg)} volume kg</b> can still be added at no extra carrier cost.</div>;
   return null;
 }
 

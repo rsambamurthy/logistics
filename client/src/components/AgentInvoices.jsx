@@ -5,7 +5,7 @@ import { Card, Button, Badge, Table, Modal, Field, Select, Check, Textarea, Load
 import { useCan } from './session.js';
 
 const STATUS = { to_check: ['amber', 'to check'], ok: ['green', 'matches quote'], approved: ['green', 'approved'], disputed: ['red', 'disputed'] };
-const SEV = { high: 'alert-red', low: 'alert-amber', info: '' };
+const SEV = { high: 'alert-error', low: 'alert-warning', info: '' };
 
 export default function AgentInvoices({ d }) {
   const can = useCan();
@@ -61,7 +61,7 @@ function InvoiceModal({ inv, agents, onClose, onChanged }) {
   const decide = (decision) => run(decision, async () => { const x = await api.post(`/agent-invoices/${inv.id}/decide`, { decision, add_costs: addCosts }); await onChanged(); if (decision === 'disputed') setDispute(x.dispute_text); else onClose(); }, decision === 'approved' ? 'Approved' : 'Marked disputed');
   return (
     <Modal wide title={`Invoice ${inv.invoice_no || ''} ${inv.agent ? `from ${inv.agent}` : ''}`} onClose={onClose} footer={<>
-      <a className="btn btn-ghost btn-sm" href={inv.file_id ? `/api/job-files/${inv.file_id}` : inv.attachment_id ? `/api/attachments/${inv.attachment_id}` : '#'} target="_blank" rel="noreferrer">Open the invoice</a>
+      <a className="btn btn-secondary btn-sm" href={inv.file_id ? `/api/job-files/${inv.file_id}` : inv.attachment_id ? `/api/attachments/${inv.attachment_id}` : '#'} target="_blank" rel="noreferrer">Open the invoice</a>
       <Button variant="ghost" busy={busy === 'del'} onClick={() => confirm('Delete this invoice record?') && run('del', async () => { await api.del(`/agent-invoices/${inv.id}`); await onChanged(); onClose(); })}>Delete</Button>
       <Button variant="ghost" busy={busy === 'disputed'} onClick={() => decide('disputed')}>Dispute</Button>
       <Button busy={busy === 'approved'} onClick={() => decide('approved')}>Approve for payment</Button>
@@ -71,7 +71,7 @@ function InvoiceModal({ inv, agents, onClose, onChanged }) {
           <Field label="Agent"><Select placeholder="— choose —" value={inv.agent_id || ''} options={agents.map(([value, label]) => ({ value, label }))} onChange={(e) => run('ag', async () => { await api.put(`/agent-invoices/${inv.id}`, { agent_id: e.target.value }); await onChanged(); })} /></Field>
           <div className="small">Billed <b>{money(r.invoiced_total, r.currency)}</b> · matched quote lines <b>{money(r.expected_total, r.currency)}</b>{r.leakage > 0 && <> · above quote <b className="err">{money(r.leakage, r.currency)}</b></>}</div>
         </div>
-        {!high.length && <div className="alert alert-green small">Every line matches the quote (within 2%).</div>}
+        {!high.length && <div className="alert alert-success small">Every line matches the quote (within 2%).</div>}
         {r.findings.map((f, i) => <div key={i} className={`alert small ${SEV[f.severity] || ''}`}>{f.text}</div>)}
         <Table rows={r.matches.map((m, i) => ({ ...m, id: i }))} columns={[
           { label: 'Invoice line', render: (m) => <>{m.line.description} <span className="muted small">{m.line.code}</span></> },
@@ -84,7 +84,7 @@ function InvoiceModal({ inv, agents, onClose, onChanged }) {
           <Field label="Email to the agent" hint="Copy it, or open it in your mail app.">
             <Textarea rows={10} value={dispute} onChange={(e) => setDispute(e.target.value)} />
             <div className="row gap-sm"><Button small variant="ghost" onClick={() => navigator.clipboard?.writeText(dispute)}>Copy</Button>
-              <a className="btn btn-ghost btn-sm" href={`mailto:${inv.agent_email || ''}?subject=${encodeURIComponent(`Invoice ${inv.invoice_no || ''}`)}&body=${encodeURIComponent(dispute)}`}>Open in mail</a></div>
+              <a className="btn btn-secondary btn-sm" href={`mailto:${inv.agent_email || ''}?subject=${encodeURIComponent(`Invoice ${inv.invoice_no || ''}`)}&body=${encodeURIComponent(dispute)}`}>Open in mail</a></div>
           </Field>
         )}
       </div>

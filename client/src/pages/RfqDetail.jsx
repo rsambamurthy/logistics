@@ -95,7 +95,7 @@ function AgentsTab({ data, reload, goCompare }) {
   return (
     <>
       {invites.some((i) => ['sent', 'reminded', 'replied'].includes(i.status)) && <ReadyBanner ready={fc.data?.ready} onCompare={goCompare} />}
-      {rfq.status === 'new' && <div className="alert alert-blue">New enquiry received by email. Check the shipment details, add partner agents to ask for rates, then email them. Or quote directly if you have your own rates.</div>}
+      {rfq.status === 'new' && <div className="alert alert-info">New enquiry received by email. Check the shipment details, add partner agents to ask for rates, then email them. Or quote directly if you have your own rates.</div>}
       {requesterMails.length > 0 && (
         <Card title={`Correspondence with ${rfq.requester_name || 'requester'}`}>
           <div className="stack">{requesterMails.map((e) => <EmailView key={e.id} email={e} />)}</div>
@@ -399,7 +399,7 @@ function CompareTab({ rfq, selection, setSelection, goQuote }) {
           </tbody>
         </table>
       </div>
-      {cmp.like_for_like_note && <div className="alert alert-amber small">{cmp.like_for_like_note}</div>}
+      {cmp.like_for_like_note && <div className="alert alert-warning small">{cmp.like_for_like_note}</div>}
       <div className="row between selbar">
         <div>Selected cost: <b>{money(selTotal, cmp.currency)}</b> · {Object.keys(selection).length}/{cmp.legs.length} legs covered</div>
         <Button onClick={goQuote} disabled={!Object.keys(selection).length}>Build customer quote →</Button>

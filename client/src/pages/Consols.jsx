@@ -95,7 +95,7 @@ function AgentPlan({ onAccepted }) {
             <span className="spacer" />
             {p.plans.length > 0 && <Button small variant="ghost" busy={busy === 'ai'} disabled={!p.ai} title={p.ai ? '' : 'Add an AI key in Settings → AI'} onClick={ask}>Ask the agent to review the cargo (AI)</Button>}
           </div>
-          {review?.summary && <div className="alert alert-blue small"><b>Agent review:</b> {review.summary}</div>}
+          {review?.summary && <div className="alert alert-info small"><b>Agent review:</b> {review.summary}</div>}
           {!p.plans.length && <Card><div className="empty">Nothing to consolidate right now: no two compatible air or LCL jobs on the same route and dates. {p.unplanned.length ? 'See why below.' : ''}</div></Card>}
           {p.plans.map((pl, i) => {
             const r = review?.consols?.find((x) => x.consol === i + 1);
@@ -107,8 +107,8 @@ function AgentPlan({ onAccepted }) {
                 <FreeSpace e={pl.economics} />
                 {pl.buy ? <div className="small muted">Master priced from rate card “{pl.buy.card_name}” ({pl.buy.vendor}): {pl.mode === 'AIR' ? `${money(pl.buy.rate, pl.buy.currency)}/kg` : money(pl.buy.total, pl.buy.currency)}.</div>
                   : <div className="small muted">No rate card for this route: enter the master buy rate on the consol to see cost and profit.</div>}
-                {pl.warnings.map((w) => <div key={w} className="alert alert-amber small">{w}</div>)}
-                {r && (r.issues.length > 0 || r.advice) && <div className={`alert ${r.verdict === 'split' ? 'alert-red' : r.verdict === 'check' ? 'alert-amber' : 'alert-green'} small`}>{r.issues.map((x) => <div key={x}>• {x}</div>)}{r.advice && <div><b>Advice:</b> {r.advice}</div>}</div>}
+                {pl.warnings.map((w) => <div key={w} className="alert alert-warning small">{w}</div>)}
+                {r && (r.issues.length > 0 || r.advice) && <div className={`alert ${r.verdict === 'split' ? 'alert-error' : r.verdict === 'check' ? 'alert-warning' : 'alert-success'} small`}>{r.issues.map((x) => <div key={x}>• {x}</div>)}{r.advice && <div><b>Advice:</b> {r.advice}</div>}</div>}
                 <Table rows={pl.house_rows} columns={[
                   { label: 'Job', render: (h) => <a href={`/jobs/${h.id}`} onClick={(e) => { e.preventDefault(); nav(`/jobs/${h.id}`); }}>{h.ref}</a> },
                   { label: 'Customer', render: (h) => h.customer || '—' },

@@ -53,16 +53,16 @@ export default function AccountLink({ onDone }) {
       <form className="login card" onSubmit={save}>
         <Brand big />
         {state.loading && <Loading />}
-        {state.verified && <div className="alert alert-blue">Email confirmed. Signing you in…</div>}
+        {state.verified && <div className="alert alert-info">Email confirmed. Signing you in…</div>}
         {state.error && <>
-          <div className="alert alert-red">{state.error}</div>
+          <div className="alert alert-error">{state.error}</div>
           <Button type="button" variant="ghost" onClick={() => { location.href = '/'; }}>Go to sign in</Button>
         </>}
         {state.form && <>
           <p className="muted">{isInvite ? 'Welcome! Choose a password for' : 'Choose a new password for'} <b>{state.email}</b>.</p>
           <Field label="New password" hint="At least 8 characters"><Input type="password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} required autoFocus /></Field>
           <Field label="Repeat password"><Input type="password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} required /></Field>
-          {err && <div className="alert alert-red">{err}</div>}
+          {err && <div className="alert alert-error">{err}</div>}
           <Button busy={busy} type="submit">{isInvite ? 'Set password & sign in' : 'Save & sign in'}</Button>
         </>}
       </form>

@@ -11,7 +11,7 @@ export default function DelayRisk({ job, onChanged, canManage }) {
   const r = job.delay_risk;
   const recheck = () => run('re', async () => { await api.post(`/jobs/${job.id}/delay`); await onChanged(); });
   if (!r || ['arrived', 'unknown'].includes(r.risk)) return null;
-  const tone = r.risk === 'late' ? 'alert-red' : r.risk === 'at_risk' ? 'alert-amber' : 'alert-green';
+  const tone = r.risk === 'late' ? 'alert-error' : r.risk === 'at_risk' ? 'alert-warning' : 'alert-success';
   return (
     <div className={`alert ${tone} small`}>
       <div className="row gap-sm wrap">

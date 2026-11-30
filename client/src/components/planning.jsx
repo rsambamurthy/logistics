@@ -27,7 +27,7 @@ export function ReplyForecast({ f }) {
 export function ReadyBanner({ ready, onCompare }) {
   if (!ready?.text) return null;
   return (
-    <div className={`alert ${ready.ready ? 'alert-green' : 'alert-blue'} small row gap-sm`}>
+    <div className={`alert ${ready.ready ? 'alert-success' : 'alert-info'} small row gap-sm`}>
       <span>{ready.text}</span><span className="spacer" />
       {ready.ready && onCompare && <Button small onClick={onCompare}>Compare quotes →</Button>}
     </div>
@@ -78,7 +78,7 @@ export function RfqPlanning({ rfq }) {
 export function SmartCombo({ smart, currency, onUse }) {
   if (!smart) return null;
   return (
-    <div className="alert alert-blue small row gap-sm wrap">
+    <div className="alert alert-info small row gap-sm wrap">
       <span><b>Agent's best combination:</b> {smart.agent_names.join(' + ')} · {money(smart.cost, currency)} like-for-like
         {smart.agents > 1 ? ` (${smart.agents} agents; each extra agent counted as ${money(smart.handoff_cost, currency)} for hand-off)` : ' (one agent for everything)'}
         {smart.max_transit !== null && ` · arrives in time (transit ≤ ${smart.max_transit} days)`}.</span>
@@ -187,7 +187,7 @@ export function PaymentRisk({ customerId, compact }) {
   const r = useLoad(() => (customerId ? api.get(`/agents/${customerId}/payment-risk`) : Promise.resolve(null)), [customerId]);
   const x = r.data;
   if (!x || (compact && ['new', 'A'].includes(x.grade) && !x.overdue)) return null;
-  const tone = ['C', 'D'].includes(x.grade) || x.overdue ? 'alert-amber' : 'alert-blue';
+  const tone = ['C', 'D'].includes(x.grade) || x.overdue ? 'alert-warning' : 'alert-info';
   return (
     <div className={`alert ${tone} small`}>
       <div className="row gap-sm wrap"><b>Customer payment record:</b> <PaymentBadge r={x} />

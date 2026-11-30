@@ -147,7 +147,7 @@ export function ProfitSummary({ profit }) {
         <Stat label="Buy" value={money(profit.buy, profit.currency)} />
         <Stat label={`Profit (${profit.margin_pct}% of sell)`} value={money(profit.profit, profit.currency)} tone={profit.profit < 0 ? 'warn' : ''} />
       </div>
-      {profit.errors?.length ? <div className="alert alert-amber">Some lines are left out: {profit.errors.join('; ')}. Add the exchange rate in Settings → Pricing.</div> : null}
+      {profit.errors?.length ? <div className="alert alert-warning">Some lines are left out: {profit.errors.join('; ')}. Add the exchange rate in Settings → Pricing.</div> : null}
     </div>
   );
 }

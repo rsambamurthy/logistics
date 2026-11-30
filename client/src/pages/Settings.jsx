@@ -53,7 +53,7 @@ export default function Settings({ user }) {
   const items = settingsSections(user);
   const current = items.find((x) => x.key === section);
   const first = items.find((x) => x.key);
-  if (!first) return <div className="alert alert-amber">Your role has no settings to show.</div>;
+  if (!first) return <div className="alert alert-warning">Your role has no settings to show.</div>;
   if (!current) return <Navigate to={`/settings/${first.key}`} replace />;
   const readOnly = current.edit && !can(current.edit);
   return (
@@ -168,7 +168,7 @@ function MailboxModal({ value, onClose, onDone }) {
         <Field label="Email provider">
           <Select options={Object.entries(PRESETS).map(([k, v]) => ({ value: k, label: v.label }))} value={m.preset} onChange={(e) => applyPreset(e.target.value)} />
         </Field>
-        <div className="alert alert-blue small">{preset.note}</div>
+        <div className="alert alert-info small">{preset.note}</div>
         <div className="grid g2">
           <Card title="Sending (SMTP)">
             <FormGrid cols={2} value={m} onChange={setM} fields={[

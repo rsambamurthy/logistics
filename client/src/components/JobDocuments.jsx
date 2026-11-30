@@ -104,7 +104,7 @@ function ShippingInstructions({ d, set }) {
       <div className="row gap-sm wrap">
         <Button small variant="ghost" busy={busy === 'ai'} onClick={() => run('ai', async () => { await api.post(`/jobs/${job.id}/si/prefill`); set(await api.get(`/jobs/${job.id}`)); await si.reload(); }, 'Filled from the documents. Please check.')}>Fill from invoice & packing list (AI)</Button>
         <Button small variant="ghost" onClick={() => setEdit({ data: s.data || {}, booking_id: s.booking_id })}>Edit</Button>
-        {s.status !== 'new' && <a className="btn btn-ghost btn-sm" href={`/api/jobs/${job.id}/si/pdf`} target="_blank" rel="noreferrer">PDF</a>}
+        {s.status !== 'new' && <a className="btn btn-secondary btn-sm" href={`/api/jobs/${job.id}/si/pdf`} target="_blank" rel="noreferrer">PDF</a>}
         <Button small onClick={() => setSend({ booking_id: s.booking_id || agentBookings.find((b) => b.legs.includes('freight'))?.id || agentBookings[0]?.id || '', note: '', fileIds: [] })} disabled={!agentBookings.length}>{s.sent_count ? 'Send amended SI' : 'Send to agent'}</Button>
       </div>
     )}>
@@ -163,7 +163,7 @@ function BillsOfLading({ d, set }) {
               {b.extracted?.error && <div className="small err">AI could not read it: {b.extracted.error}</div>}
             </div>
             <div className="row gap-sm wrap">
-              {fileOf(b) && <a className="btn btn-ghost btn-sm" href={`/api/job-files/${b.file_id}`} target="_blank" rel="noreferrer">Open</a>}
+              {fileOf(b) && <a className="btn btn-secondary btn-sm" href={`/api/job-files/${b.file_id}`} target="_blank" rel="noreferrer">Open</a>}
               <Button small variant="ghost" busy={busy === `rd${b.id}`} onClick={() => run(`rd${b.id}`, async () => set(await api.post(`/bl/${b.id}/read`)), 'Read again')}>Read again</Button>
               {b.status !== 'superseded' && <Button small variant={b.is_final || ['received'].includes(b.status) ? 'primary' : 'ghost'} onClick={() => setToCustomer({ bl: b, to: job.customer_email || '', note: '' })}>{b.is_final ? 'Send copy to customer' : b.sent_to_customer_at ? 'Send to customer again' : 'Send to customer for approval'}</Button>}
               {!b.is_final && ['with_customer', 'received'].includes(b.status) && <Button small variant="ghost" onClick={() => setAnswer({ bl: b, approved: true, corrections: '' })}>Customer answered</Button>}
@@ -171,7 +171,7 @@ function BillsOfLading({ d, set }) {
             </div>
           </div>
           {b.status !== 'superseded' && !b.is_final && (b.discrepancies?.length ? (
-            <div className="alert alert-amber">
+            <div className="alert alert-warning">
               <b>{b.discrepancies.length} difference(s) from the shipping instructions</b>
               <Table rows={b.discrepancies.map((x, i) => ({ ...x, id: i }))} columns={[
                 { key: 'label', label: 'Field' },
@@ -179,7 +179,7 @@ function BillsOfLading({ d, set }) {
                 { label: `Draft ${label}`, render: (x) => x.bl ?? <i>missing</i> },
               ]} />
             </div>
-          ) : b.extracted && Object.keys(b.extracted).length && !b.extracted.error ? <div className="alert alert-blue">{d.docs.si ? 'Matches the shipping instructions.' : 'No shipping instructions to compare with yet.'}</div> : null)}
+          ) : b.extracted && Object.keys(b.extracted).length && !b.extracted.error ? <div className="alert alert-info">{d.docs.si ? 'Matches the shipping instructions.' : 'No shipping instructions to compare with yet.'}</div> : null)}
           {b.customer_note && <div className="small"><b>Customer's corrections:</b> {b.customer_note}</div>}
         </div>
       ))}
@@ -200,7 +200,7 @@ function BillsOfLading({ d, set }) {
       )}
       {toCustomer && (
         <Modal title={toCustomer.bl.is_final ? `${label} copy to customer` : `Draft ${label} to customer for approval`} onClose={() => setToCustomer(null)} footer={<Button busy={busy === 'tc'} onClick={() => run('tc', async () => { set(await api.post(`/bl/${toCustomer.bl.id}/send-customer`, toCustomer)); setToCustomer(null); }, 'Sent to customer')}>Send</Button>}>
-          {!toCustomer.bl.is_final && toCustomer.bl.discrepancies?.length > 0 && <div className="alert alert-amber">This draft differs from the SI in {toCustomer.bl.discrepancies.length} place(s). You may want to ask the agent to correct it first.</div>}
+          {!toCustomer.bl.is_final && toCustomer.bl.discrepancies?.length > 0 && <div className="alert alert-warning">This draft differs from the SI in {toCustomer.bl.discrepancies.length} place(s). You may want to ask the agent to correct it first.</div>}
           <Field label="To"><Input value={toCustomer.to} onChange={(e) => setToCustomer({ ...toCustomer, to: e.target.value })} /></Field>
           <Field label="Note (optional)"><Textarea rows={3} value={toCustomer.note} onChange={(e) => setToCustomer({ ...toCustomer, note: e.target.value })} /></Field>
           <p className="small muted">Sent in the customer's thread with the file attached. Their reply (approval or corrections) is read by AI.</p>
@@ -216,7 +216,7 @@ function BillsOfLading({ d, set }) {
         <Modal title={`Reply to agent on draft ${label}`} onClose={() => setAgentReply(null)} footer={<Button busy={busy === 'ar'} onClick={() => run('ar', async () => { set(await api.post(`/bl/${agentReply.bl.id}/reply-agent`, agentReply)); setAgentReply(null); }, 'Sent to agent')}>Send</Button>}>
           <Field label="Reply"><Select value={String(agentReply.approve)} onChange={(e) => setAgentReply({ ...agentReply, approve: e.target.value === 'true' })} options={[{ value: 'true', label: 'Approved — issue the final' }, { value: 'false', label: 'Corrections needed' }]} /></Field>
           {!agentReply.approve && <Field label="Corrections" hint="Pre-filled from the SI check and the customer's reply. Edit as needed."><Textarea rows={8} value={agentReply.corrections} onChange={(e) => setAgentReply({ ...agentReply, corrections: e.target.value })} /></Field>}
-          {agentReply.approve && agentReply.bl.status !== 'customer_approved' && <div className="alert alert-amber">The customer has not approved this draft yet.</div>}
+          {agentReply.approve && agentReply.bl.status !== 'customer_approved' && <div className="alert alert-warning">The customer has not approved this draft yet.</div>}
           <Field label="Note (optional)"><Input value={agentReply.note} onChange={(e) => setAgentReply({ ...agentReply, note: e.target.value })} /></Field>
         </Modal>
       )}

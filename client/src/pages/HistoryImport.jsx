@@ -69,7 +69,7 @@ export default function HistoryImport() {
               <Stat n={c.won_lost} label="won / lost with price" />
               <Stat n={c.jobs} label="jobs" sub={`${c.invoices} with invoices`} />
             </div>
-            {preview.replace.length > 0 && <div className="alert alert-blue small">{preview.replace.length} enquir{preview.replace.length > 1 ? 'ies were' : 'y was'} imported before and will be replaced: {preview.replace.slice(0, 8).join(', ')}{preview.replace.length > 8 ? '…' : ''}</div>}
+            {preview.replace.length > 0 && <div className="alert alert-info small">{preview.replace.length} enquir{preview.replace.length > 1 ? 'ies were' : 'y was'} imported before and will be replaced: {preview.replace.slice(0, 8).join(', ')}{preview.replace.length > 8 ? '…' : ''}</div>}
             {preview.error_count > 0 && <Problems title={`${preview.error_count} row${preview.error_count > 1 ? 's' : ''} with problems (left out; fix and import again)`} rows={preview.errors} tone="amber" />}
             {preview.warnings.length > 0 && <Problems title="Notes" rows={preview.warnings} tone="blue" />}
             {preview.sample.length > 0 && (
@@ -90,7 +90,7 @@ export default function HistoryImport() {
         )}
 
         {result && (
-          <div className="alert alert-green small" style={{ marginTop: 14 }}>
+          <div className="alert alert-success small" style={{ marginTop: 14 }}>
             Imported {result.counts.enquiries} enquiries, {result.counts.agent_quotes} agent quotes and {result.counts.jobs} jobs{result.counts.replaced ? ` (${result.counts.replaced} replaced)` : ''}. The agent has relearnt from it.
             {result.counts.skipped_rows > 0 && ` ${result.counts.skipped_rows} row(s) with problems were left out.`}
           </div>

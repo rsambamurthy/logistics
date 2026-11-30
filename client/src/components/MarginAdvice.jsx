@@ -16,7 +16,7 @@ export default function MarginAdvice({ rfqId, buy, current, currency, onUse }) {
   const same = a.current && Math.abs(a.current.margin - a.best.margin) < 0.25;
   const pct = (p) => `${Math.round(p * 100)}%`;
   return (
-    <div className="alert alert-blue small margin-advice">
+    <div className="alert alert-info small margin-advice">
       <div className="row gap-sm wrap">
         <b>Agent's margin advice:</b>
         {same ? <span>your {a.current.margin}% is about right: {pct(a.current.p)} chance to win, expected profit {money(a.current.expected, currency)}.</span>

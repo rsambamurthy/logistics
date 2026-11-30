@@ -46,7 +46,7 @@ function Overview({ d, set, reload }) {
           {d.profit && <div><dt>Profit</dt><dd className={d.profit.profit < 0 ? 'err' : ''}>{money(d.profit.profit, d.profit.currency)}</dd></div>}
         </dl>
       </Card>
-      {d.consol && <div className="alert alert-blue small">Travels in consolidation <Link to={`/consols/${d.consol.id}`}><b>{d.consol.ref}</b></Link>{job.hawb ? ` as house ${job.hawb}` : ''}{d.consol.mawb ? `, master ${d.consol.mawb}` : ''}. Departure, arrival and tracking come from the consol.</div>}
+      {d.consol && <div className="alert alert-info small">Travels in consolidation <Link to={`/consols/${d.consol.id}`}><b>{d.consol.ref}</b></Link>{job.hawb ? ` as house ${job.hawb}` : ''}{d.consol.mawb ? `, master ${d.consol.mawb}` : ''}. Departure, arrival and tracking come from the consol.</div>}
       <DelayRisk job={job} canManage={can('jobs.manage')} onChanged={async () => set(await api.get(`/jobs/${job.id}`))} />
       <JobTracking d={d} set={set} />
       <Card title="Shipment" actions={<Link to={`/rfqs/${rfq?.id}`}>Open {job.rfq_ref}</Link>}>
@@ -106,7 +106,7 @@ function Bookings({ d, set }) {
   return (
     <div className="stack">
       {pending.length > 1 && (
-        <div className="alert alert-blue row between">
+        <div className="alert alert-info row between">
           <span>{pending.length} agents have not been sent a booking request yet.</span>
           <Button small onClick={() => setSend({ all: true, fileIds: [], note: '' })}>Send all booking requests</Button>
         </div>
@@ -154,7 +154,7 @@ function Bookings({ d, set }) {
           }, 'Booking request sent')}>Send</Button>
         }>
           {!send.all && <Field label="To"><Input value={send.to} onChange={(e) => setSend({ ...send, to: e.target.value })} /></Field>}
-          {!job.shipper?.name && <div className="alert alert-amber">Shipper is empty. Fill in Parties on the Overview tab first if the agent needs it.</div>}
+          {!job.shipper?.name && <div className="alert alert-warning">Shipper is empty. Fill in Parties on the Overview tab first if the agent needs it.</div>}
           <Field label="Attach documents">
             {d.files.length ? d.files.map((f) => (
               <Check key={f.id} label={`${f.filename} (${d.docs.doc_types.find((t) => t.code === f.kind)?.name || 'Other'})`} checked={send.fileIds.includes(f.id)} onChange={(v) => setSend({ ...send, fileIds: v ? [...send.fileIds, f.id] : send.fileIds.filter((x) => x !== f.id) })} />

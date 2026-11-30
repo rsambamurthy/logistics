@@ -1,17 +1,18 @@
 // Reusable UI building blocks. Every page composes these — no page-specific copies.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { Alert, Badge as KitBadge, Button as KitButton, Modal as KitModal, Spinner as KitSpinner } from '@integrata/ui';
 
-export function Button({ variant = 'primary', small, busy, children, ...p }) {
-  return (
-    <button className={`btn btn-${variant}${small ? ' btn-sm' : ''}`} disabled={busy || p.disabled} {...p}>
-      {busy ? <Spinner /> : null}
-      {children}
-    </button>
-  );
+export { Alert };
+
+// Buttons, badges, the modal, alerts and the spinner come from the Integrata UI kit; these wrappers only keep
+// Quayly's existing prop names (variant="ghost", color="green", wide) so pages don't change.
+const VARIANTS = { ghost: 'secondary' };
+export function Button({ variant = 'primary', ...p }) {
+  return <KitButton variant={VARIANTS[variant] || variant} {...p} />;
 }
 
-export const Spinner = () => <span className="spinner" />;
+export const Spinner = () => <KitSpinner small />;
 
 export function Card({ title, actions, children, className = '' }) {
   return (
@@ -121,25 +122,15 @@ const STATUS_COLORS = {
   lost: 'red', expired: 'grey', superseded: 'grey', new: 'amber', enquiry: 'amber', requester: 'purple',
   parsed: 'green', parsing: 'blue', error: 'red', no_quote: 'amber', unmatched: 'amber', ignored: 'grey', accepted: 'green', cancelled: 'grey',
 };
+const TONES = { grey: 'neutral', gray: 'neutral', blue: 'info', green: 'success', amber: 'warning', red: 'error', purple: 'accent' };
 export function Badge({ children, color }) {
-  return <span className={`badge badge-${color || STATUS_COLORS[children] || 'grey'}`}>{String(children).replace(/_/g, ' ')}</span>;
+  const c = color || STATUS_COLORS[children] || 'grey';
+  return <KitBadge tone={TONES[c] || c}>{String(children).replace(/_/g, ' ')}</KitBadge>;
 }
 
-export function Modal({ title, onClose, children, footer, wide }) {
-  useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
-  return (
-    <div className="modal-bg" onMouseDown={onClose}>
-      <div className={`modal${wide ? ' modal-wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
-        <header className="card-h"><h3>{title}</h3><button className="x" onClick={onClose}>×</button></header>
-        <div className="modal-body">{children}</div>
-        {footer && <footer className="modal-f">{footer}</footer>}
-      </div>
-    </div>
-  );
+/** Quayly's wide dialogs (comparisons, side-by-side forms) use the kit's extra-wide size. */
+export function Modal({ wide, children, ...p }) {
+  return <KitModal size={wide ? 'xl' : 'normal'} {...p}><div className="stack">{children}</div></KitModal>;
 }
 
 export function Tabs({ tabs, active, onChange }) {
@@ -235,7 +226,7 @@ export function useAction() {
 }
 
 export const Loading = () => <div className="loading"><Spinner /> Loading…</div>;
-export const ErrorBox = ({ error }) => <div className="alert alert-red">{error}</div>;
+export const ErrorBox = ({ error }) => <Alert kind="error">{error}</Alert>;
 
 /** Vertical sub-menu for sections inside a page (e.g. Settings). items: [{ to, label, hint }] or [{ group }] headings */
 export function SideMenu({ title, items }) {

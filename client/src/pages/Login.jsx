@@ -41,7 +41,7 @@ export default function Login({ onDone }) {
         <p className="tagline">{PRODUCT.tagline}</p>
         {mode === 'sent' ? (
           <>
-            <div className="alert alert-blue">{note}</div>
+            <div className="alert alert-info">{note}</div>
             <p className="small muted">Didn't get it? Check spam, or wait a minute and try again.</p>
             <Button type="button" variant="ghost" onClick={() => go('signin')}>Back to sign in</Button>
           </>
@@ -56,8 +56,8 @@ export default function Login({ onDone }) {
             <Field label="Work email"><Input type="email" value={f.email} onChange={set('email')} required /></Field>
             {mode !== 'forgot' && <Field label="Password" hint={mode === 'signup' ? 'At least 8 characters' : null}><Input type="password" value={f.password} onChange={set('password')} required /></Field>}
             {mode === 'signin' && <div className="small right"><button type="button" className="link" onClick={() => go('forgot')}>Forgot password?</button></div>}
-            {note && <div className="alert alert-blue">{note}</div>}
-            {err && <div className="alert alert-red">{err}{unverified && <> <button type="button" className="link" onClick={resend}>Resend the link</button></>}</div>}
+            {note && <div className="alert alert-info">{note}</div>}
+            {err && <div className="alert alert-error">{err}{unverified && <> <button type="button" className="link" onClick={resend}>Resend the link</button></>}</div>}
             <Button busy={busy} type="submit">{mode === 'signup' ? 'Start free trial' : mode === 'forgot' ? 'Send reset link' : 'Sign in'}</Button>
             <div className="small muted center">
               {mode === 'signin'

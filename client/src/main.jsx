@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+// The Integrata UI kit first (tokens, typefaces, frame and shared components), then Quayly's own CSS.
+import '@integrata/ui/styles.css';
 import './styles.css';
 import { api } from './api.js';
 import { ToastProvider, Loading } from './components/ui.jsx';
 import { MetaProvider } from './components/meta.jsx';
 import { SessionCtx } from './components/session.js';
 import { LogoMark, PRODUCT } from './components/Brand.jsx';
-import AppFrame from './components/AppFrame.jsx';
-import NavIcon from './components/NavIcon.jsx';
+import { AppFrame, NavIcon, setProduct } from '@integrata/ui';
 import Login from './pages/Login.jsx';
 import AccountLink from './pages/AccountLink.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -72,6 +73,7 @@ function Shell({ user, tenant, access, onLogout }) {
       actions={<button className="af-hbtn" onClick={onLogout} title="Sign out" aria-label="Sign out"><NavIcon name="logout" size={18} /></button>}
       user={{ initials, name: user.name, role: (user.role_names || []).join(', ') }}
     >
+      <div className="main">
         <AccessBanner access={access} user={user} />
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -90,6 +92,7 @@ function Shell({ user, tenant, access, onLogout }) {
           <Route path="/settings/:section" element={<Settings user={user} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+      </div>
     </AppFrame>
   );
 }
@@ -126,6 +129,8 @@ function App() {
     </SessionCtx.Provider>
   );
 }
+
+setProduct('quayly');
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>

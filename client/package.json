@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@integrata/ui": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/8b8ea3ee32de69ce3b7c7d4ea03a369af2c282a2",
     "leaflet": "^1.9.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

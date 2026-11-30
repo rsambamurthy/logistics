@@ -143,7 +143,7 @@ function ImportModal({ onClose, onDone }) {
       <p>2. Fill one row per charge. Rows with the same card name form one rate card. Re-importing a card with the same name replaces it.</p>
       <Field label="3. Choose your file (.xlsx or .csv)"><input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => setFile(e.target.files[0])} /></Field>
       {result && (
-        <div className={`alert ${result.errors.length ? 'alert-amber' : 'alert-blue'}`}>
+        <div className={`alert ${result.errors.length ? 'alert-warning' : 'alert-info'}`}>
           {result.created} new card(s), {result.replaced} updated, {result.lines} charge line(s).
           {result.errors.length > 0 && <ul className="small">{result.errors.slice(0, 15).map((e, i) => <li key={i}>{e}</li>)}</ul>}
         </div>
@@ -186,7 +186,7 @@ function AiReadModal({ vendors, onClose, onDone }) {
         </div>
       ) : (
         <div className="stack">
-          {result.notes && <div className="alert alert-amber small">{result.notes}</div>}
+          {result.notes && <div className="alert alert-warning small">{result.notes}</div>}
           {!result.cards.length && <div className="empty">No rates found in this file.</div>}
           {result.cards.map((c, i) => (
             <RateCardPreview key={i} card={c} checked={!!keep[i]} onCheck={(v) => setKeep({ ...keep, [i]: v })} />
@@ -278,7 +278,7 @@ function RateMailModal({ id, onClose, onDone }) {
         <Field label="Whose rates are these?" hint={p.agent_id ? 'Recognised from the sender’s email address.' : 'The sender is not one of your partner agents. Pick the agent, or keep them as your own rates.'}>
           <Select placeholder="Our own rates" options={(vendors.data || []).map((v) => ({ value: v.id, label: v.company }))} value={agentId} onChange={(e) => setAgent(e.target.value)} />
         </Field>
-        {p.notes && <div className="alert alert-amber small">{p.notes}</div>}
+        {p.notes && <div className="alert alert-warning small">{p.notes}</div>}
         {p.cards.map((c, i) => (
           <RateCardPreview key={i} card={sameAgent ? c : { ...c, match_id: null, follows_name: null }} current={sameAgent ? c.current : null} checked={!!ticks[i]} onCheck={(v) => setKeep({ ...ticks, [i]: v })} />
         ))}

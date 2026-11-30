@@ -35,7 +35,7 @@ export default function ConsolDetail() {
     <>
       <PageHeader title={<>{c.ref} <ConsolStatus status={c.status} /></>} sub={<>{air ? 'Air' : `Sea LCL · ${c.container_type}`} · {c.origin || '?'} → {c.destination || '?'}{c.mawb ? ` · ${air ? 'MAWB' : 'MBL'} ${c.mawb}` : ''}</>}
         actions={<div className="row gap-sm wrap">
-          <a className="btn btn-ghost btn-sm" href={`/api/consols/${c.id}/manifest.pdf`} target="_blank" rel="noreferrer">Manifest PDF</a>
+          <a className="btn btn-secondary btn-sm" href={`/api/consols/${c.id}/manifest.pdf`} target="_blank" rel="noreferrer">Manifest PDF</a>
           {can('jobs.manage') && (NEXT[c.status] || []).map((s) => <Button key={s} small variant={s === 'planning' ? 'ghost' : 'primary'} onClick={() => (s === 'departed' || s === 'arrived' ? setMile({ status: s, date: new Date().toISOString().slice(0, 10), notify: true }) : run(s, async () => set(await api.post(`/consols/${c.id}/status`, { status: s }))))}>{LABEL[s]}</Button>)}
           {can('jobs.manage') && open && <Button small variant="ghost" busy={busy === 'del'} onClick={() => confirm(`Delete ${c.ref}? Its jobs go back to the agent's pool.`) && run('del', async () => { await api.del(`/consols/${c.id}`); nav('/consols'); })}>Delete</Button>}
         </div>} />
@@ -43,10 +43,10 @@ export default function ConsolDetail() {
       <div className="stack">
         <Card title="Totals">
           <ConsolStats e={e} currency={c.buy_currency} capacity={capacity} />
-          {capacity?.kg && air && e.chargeable > capacity.kg && <div className="alert alert-red small">Over capacity: {e.chargeable} of {capacity.kg} kg.</div>}
+          {capacity?.kg && air && e.chargeable > capacity.kg && <div className="alert alert-error small">Over capacity: {e.chargeable} of {capacity.kg} kg.</div>}
           {!air && capacity && <div className="small muted">{Math.round((e.cbm / capacity.cbm) * 100)}% of the {c.container_type} by volume, {Math.round((e.gross / capacity.kg) * 100)}% by weight.</div>}
           <FreeSpace e={e} />
-          {warnings.map((w) => <div key={w} className="alert alert-amber small">{w}</div>)}
+          {warnings.map((w) => <div key={w} className="alert alert-warning small">{w}</div>)}
           {costs && e.saving !== null && <div className="small muted">The agents quoted {money(e.standalone, c.buy_currency)} to fly these shipments one by one; consolidated the master costs {money(e.cost, c.buy_currency)}.</div>}
         </Card>
 

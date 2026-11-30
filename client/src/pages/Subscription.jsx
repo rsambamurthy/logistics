@@ -26,7 +26,7 @@ export default function Subscription({ admin }) {
         <Stat label="Users" value={`${usage.users}${usage.max_users ? ` / ${usage.max_users}` : ''}`} />
         <Stat label="RFQs this month" value={`${usage.rfqs_this_month}${usage.max_rfqs_month ? ` / ${usage.max_rfqs_month}` : ''}`} />
       </div>
-      {!access.ok && <div className="alert alert-red">{access.message}</div>}
+      {!access.ok && <div className="alert alert-error">{access.message}</div>}
       <Card title="Plans" actions={<span className="muted small">Price per user per month{hk ? ' (charged in INR by Razorpay)' : ', plus GST'}</span>}>
         <div className="plans">
           {plans.map((p) => {

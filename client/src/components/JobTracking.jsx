@@ -22,13 +22,13 @@ export default function JobTracking({ d, set }) {
       <div className="row gap-sm wrap">
         {tr.url ? <>
           <Button small variant="ghost" onClick={copy}>Copy tracking link</Button>
-          <a className="btn btn-ghost btn-sm" href={tr.url} target="_blank" rel="noreferrer">Open</a>
+          <a className="btn btn-secondary btn-sm" href={tr.url} target="_blank" rel="noreferrer">Open</a>
         </> : <Button small variant="ghost" busy={busy === 'ln'} onClick={() => run('ln', async () => set(await api.post(`/jobs/${d.job.id}/tracking/link`)))}>Create tracking link</Button>}
         <Button small variant="ghost" onClick={() => setSend({ kind: { booked: 'eta', departed: 'departed', arrived: 'arrived', completed: 'completed' }[d.job.status] || 'eta' })}>Send update email</Button>
         <Button small busy={busy === 'rf'} disabled={!tr.configured} onClick={() => run('rf', async () => { const r = await api.post(`/jobs/${d.job.id}/tracking/refresh`); set(r); if (r.warnings?.length) throw new Error(r.warnings[0]); }, 'Tracking refreshed')}>Refresh now</Button>
       </div>
     }>
-      {!tr.configured && <div className="alert alert-amber">Live tracking is not switched on yet. Add your {tr.provider} API key in Settings → Tracking. Until then, milestones are set by hand and the tracking link shows the booking details.</div>}
+      {!tr.configured && <div className="alert alert-warning">Live tracking is not switched on yet. Add your {tr.provider} API key in Settings → Tracking. Until then, milestones are set by hand and the tracking link shows the booking details.</div>}
       <div className="row gap wrap" style={{ marginBottom: 10 }}>
         <Check label="Tracking link on (customer can open it)" checked={tr.enabled} onChange={(v) => run('en', async () => set(await api.put(`/jobs/${d.job.id}/tracking`, { track_enabled: v })))} />
         <Check label="Also email milestone updates to the partner agents" checked={tr.notify_agents} onChange={(v) => run('na', async () => set(await api.put(`/jobs/${d.job.id}/tracking`, { notify_agents: v })))} />

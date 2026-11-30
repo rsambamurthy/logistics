@@ -41,6 +41,7 @@ import { PERMISSION_GROUPS } from '../engines/permissions.js';
 import billing from './billing.js';
 import platform from './platform.js';
 import { log } from '../lib/log.js';
+import { appUrl } from '../services/systemMail.js';
 import { validate, z } from '@integrata/server-kit';
 import { ProjectionList, ProjectionStatus, KeyBody, LinkBody, LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
 import { listProjections, expectedCount, getProjection, rfqFromProjection, setStatus as setProjectionStatus } from '../services/projections.js';
@@ -182,7 +183,7 @@ r.post('/shipment-projections/:id/rfq', h(async (req, res) => res.json(await rfq
 r.post('/shipment-projections/:id/status', h(async (req, res) => res.json(await setProjectionStatus(id(req), validate(ProjectionStatus, req.body).status))));
 
 // ---------- integrations: API keys and links from a buyer's VendorGate ----------
-r.get('/integrations', h(async (req, res) => res.json({ keys: await listKeys(req.tenant.id), links: await listLinks(req.tenant.id), base: `${req.protocol}://${req.get('host')}/api/v1` })));
+r.get('/integrations', h(async (req, res) => res.json({ keys: await listKeys(req.tenant.id), links: await listLinks(req.tenant.id), base: `${process.env.APP_URL ? appUrl() : `${req.protocol}://${req.get('host')}`}/api/v1` })));
 r.post('/integrations/api-keys', h(async (req, res) => res.status(201).json(await createKey(req.tenant.id, validate(KeyBody, req.body).name, req.user.name || req.user.email))));
 r.delete('/integrations/api-keys/:id', h(async (req, res) => { await revokeKey(req.tenant.id, id(req)); res.json({ ok: true }); }));
 r.post('/integrations/links', h(async (req, res) => res.status(201).json(await createLink(req.tenant.id, validate(LinkBody, req.body), req.user.name || req.user.email))));

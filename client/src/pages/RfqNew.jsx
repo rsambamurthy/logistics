@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { PageHeader, Card, Button, Textarea, useLoad, useAction, useToast, READABLE_FILES } from '../components/ui.jsx';
-import { ShipmentForm, AgentPicker } from '../components/rfq.jsx';
+import { ShipmentForm, AgentPicker, applyEnquiry } from '../components/rfq.jsx';
 
 const EMPTY = { requester_role: 'customer', mode: 'FCL', containers: [{ type: '40HC', qty: 1 }], legs: ['freight'] };
 
@@ -24,17 +24,9 @@ export default function RfqNew() {
     fd.append('text', enquiry);
     files.forEach((f) => fd.append('files', f));
     const r = await api.form('/enquiry/parse', fd);
-    const n = (r.customer_name || '').toLowerCase();
-    const match = n && (parties.data || []).find((c) => c.company.toLowerCase().includes(n) || n.includes(c.company.toLowerCase()));
-    setRfq((x) => ({
-      ...x,
-      ...Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !['customer_name', 'requester_reference'].includes(k))),
-      containers: r.containers?.length ? r.containers : x.containers,
-      requester_ref: r.requester_reference || x.requester_ref,
-      requester_id: match?.id || x.requester_id,
-      requester_role: match ? (match.is_agent && !match.is_customer ? 'agent' : 'customer') : x.requester_role,
-    }));
-    toast(match || !r.customer_name ? 'Enquiry read. Please check the details.' : `Enquiry read. "${r.customer_name}" is not in your Business Partners yet.`);
+    const { form, unknownCustomer } = applyEnquiry(rfq, r, parties.data || []);
+    setRfq(form);
+    toast(unknownCustomer ? `Enquiry read. "${unknownCustomer}" is not in your Business Partners yet.` : 'Enquiry read. Please check the details.');
   });
 
   const save = (send) => run(send ? 'send' : 'save', async () => {

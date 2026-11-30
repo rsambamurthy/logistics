@@ -44,3 +44,16 @@ test('old .doc files get a clear message', async () => {
   const [b] = await blocksFor([{ filename: 'old.doc', content_type: 'application/msword', data: Buffer.from('x') }]);
   assert.match(b.text, /old Word format/);
 });
+
+test('Excel attachments are read, every sheet (regression: worker failed under ESM)', async () => {
+  const { createRequire } = await import('node:module');
+  const XLSX = createRequire(import.meta.url)('xlsx');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['PACKING LIST'], ['Description', 'Gross weight in kgs'], ['Quench tank', 2800]]), '40 FT OT 1');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Description', 'Gross weight in kgs'], ['Wash tank', 3000]]), '40 FT HC 1');
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  const [b] = await blocksFor([{ filename: 'pl.xlsx', content_type: 'application/octet-stream', data: buf }]);
+  assert.doesNotMatch(b.text, /could not read/);
+  assert.match(b.text, /Sheet: 40 FT OT 1[\s\S]*Quench tank,2800/);
+  assert.match(b.text, /Sheet: 40 FT HC 1[\s\S]*Wash tank,3000/);
+});

@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { ReplyForecast, ReadyBanner, SmartCombo, RfqPlanning } from '../components/planning.jsx';
 import { ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES } from '../components/ui.jsx';
-import { ShipmentForm, AgentPicker, QuoteEditor, routeOf, cargoOf } from '../components/rfq.jsx';
+import { ShipmentForm, AgentPicker, QuoteEditor, routeOf, cargoOf, applyEnquiry } from '../components/rfq.jsx';
 import CustomerQuoteTab from '../components/CustomerQuoteTab.jsx';
 import ActivityList from '../components/ActivityList.jsx';
 import { useNavigate, Link } from 'react-router-dom';
@@ -415,13 +415,20 @@ function ShipmentTab({ data, reload }) {
   const toLocal = (d) => (d ? new Date(d).toISOString().slice(0, 16) : '');
   const [f, setF] = useState({ ...data.rfq, ready_date: data.rfq.ready_date?.slice?.(0, 10) || '', deliver_by: data.rfq.deliver_by?.slice?.(0, 10) || '', deadline: toLocal(data.rfq.deadline) });
   const [busy, run] = useAction();
-  const save = () => run('x', async () => { await api.put(`/rfqs/${data.rfq.id}`, { ...f, deadline: f.deadline ? new Date(f.deadline).toISOString() : null }); await reload(); }, 'Saved');
+  const [rereadDone, setRereadDone] = useState(false);
+  const reread = () => run('rr', async () => {
+    const r = await api.post(`/rfqs/${data.rfq.id}/reread-enquiry`);
+    setF((x) => applyEnquiry(x, r, parties.data || []).form);
+    setRereadDone(true);
+  });
+  const save = () => run('x', async () => { setRereadDone(false); await api.put(`/rfqs/${data.rfq.id}`, { ...f, deadline: f.deadline ? new Date(f.deadline).toISOString() : null }); await reload(); }, 'Saved');
   return (
     <Card title="Shipment details" actions={<>
       <Select value={data.rfq.status} options={['new', 'draft', 'sent', 'quoting', 'quoted', 'awarded', 'lost', 'expired', 'closed', 'cancelled']} onChange={(e) => run('st', async () => { await api.post(`/rfqs/${data.rfq.id}/status`, { status: e.target.value }); await reload(); }, 'Status updated')} />
+      {data.sourceEmail && <Button variant="ghost" busy={busy === 'rr'} title="Read the customer's email and its attachments again; check the details, then Save" onClick={reread}>Read the enquiry again</Button>}
       <Button busy={busy === 'x'} onClick={save}>Save</Button>
     </>}>
-      <p className="muted small">Changes apply to future emails; already-sent RFQ emails are not changed.</p>
+      <p className="muted small">Changes apply to future emails; already-sent RFQ emails are not changed.{rereadDone && <b> Details refilled from the enquiry email: check them, then click Save.</b>}</p>
       <ShipmentForm value={f} onChange={setF} parties={parties.data || []} mailboxes={mailboxes.data || []} />
     </Card>
   );

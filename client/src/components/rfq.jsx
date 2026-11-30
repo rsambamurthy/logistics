@@ -29,6 +29,24 @@ function ContainerEditor({ value = [], onChange }) {
   );
 }
 
+/**
+ * Merge the AI's reading of an enquiry into the shipment form (used by New RFQ and by "Read the enquiry again").
+ * Returns { form, unknownCustomer } — unknownCustomer is the name the AI found when it is not in Business Partners.
+ */
+export function applyEnquiry(form, r, parties = []) {
+  const n = (r.customer_name || '').toLowerCase();
+  const match = n && parties.find((c) => c.company.toLowerCase().includes(n) || n.includes(c.company.toLowerCase()));
+  const next = {
+    ...form,
+    ...Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !['customer_name', 'requester_reference'].includes(k))),
+    containers: r.containers?.length ? r.containers : form.containers,
+    requester_ref: r.requester_reference || form.requester_ref,
+    requester_id: match?.id || form.requester_id,
+    requester_role: match ? (match.is_agent && !match.is_customer ? 'agent' : 'customer') : form.requester_role,
+  };
+  return { form: next, unknownCustomer: !match && r.customer_name ? r.customer_name : null };
+}
+
 export function LegPicker({ value = [], onChange }) {
   const meta = useMeta();
   const toggle = (c) => onChange(value.includes(c) ? value.filter((x) => x !== c) : meta.legs.map((l) => l.code).filter((x) => x === c || value.includes(x)));

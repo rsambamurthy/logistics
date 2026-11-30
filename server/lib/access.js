@@ -52,6 +52,7 @@ export const ROUTES = {
   'POST /rfqs/:id/apply-rate-cards': { perm: 'rfqs.edit', costs: true, via: 'rfq' },
   'GET /rfqs/:id': { perm: 'rfqs.view', via: 'rfq' },
   'PUT /rfqs/:id': { perm: 'rfqs.edit', via: 'rfq' },
+  'POST /rfqs/:id/reread-enquiry': { perm: 'rfqs.edit', via: 'rfq' },
   'PUT /rfqs/:id/owner': { perm: 'rfqs.edit', via: 'rfq' },
   'POST /rfqs/:id/status': { perm: 'rfqs.edit', via: 'rfq' },
   'POST /rfqs/:id/send': { perm: 'rfqs.edit', via: 'rfq' },

@@ -8,7 +8,7 @@ import { encrypt } from '../lib/crypto.js';
 import { getMailbox, testSmtp, testImap, pollMailbox, canReceive } from '../services/mail.js';
 import { createRfq, updateRfq, duplicateRfq, loadRfq, ownRatesInvite, sendRfq, sendInvite, remindInvite, counterInvite, compareRfq, awardRfq } from '../services/rfq.js';
 import { ingestManual, parseEmail, assignEmail, saveQuote } from '../services/replies.js';
-import { createRfqFromEmail } from '../services/intake.js';
+import { createRfqFromEmail, rereadRfqEnquiry } from '../services/intake.js';
 import { listCards, getCard, saveCard, copyCard, deleteCard, applyRateCards, templateWorkbook, importRateCards, expiringCount, rememberQuote, saveCards } from '../services/rateCards.js';
 import { attachmentBlocks, blocksForRaw } from '../services/extract.js';
 import { parseEnquiry, readRateSheet } from '../services/ai.js';
@@ -299,6 +299,7 @@ r.get('/rfqs/:id', h(async (req, res) => {
   res.json(d);
 }));
 r.put('/rfqs/:id', h(async (req, res) => res.json(await updateRfq(id(req), req.body))));
+r.post('/rfqs/:id/reread-enquiry', h(async (req, res) => res.json(await rereadRfqEnquiry(id(req)))));
 r.put('/rfqs/:id/owner', h(async (req, res) => {
   const owner = req.body.user_id ? Number(req.body.user_id) : null;
   if (owner && !(await one('SELECT 1 FROM users WHERE id=$1 AND disabled_at IS NULL', [owner]))) return res.status(400).json({ error: 'Choose an active user' });

@@ -28,13 +28,26 @@ export async function findOrCreateParty(email, displayName) {
   );
 }
 
+/** The AI's reading of an enquiry email: its text plus up to 6 attachments. */
+export async function readEnquiryEmail(email) {
+  const atts = await q('SELECT filename, content_type, data FROM attachments WHERE email_id=$1 ORDER BY id LIMIT 6', [email.id]);
+  return parseEnquiry(`From: ${email.from_addr}\nSubject: ${email.subject}\n\n${email.body_text || ''}`, await blocksFor(atts));
+}
+
+/** Read an RFQ's original enquiry email again (e.g. after an attachment could not be read). Nothing is saved: the user checks and saves. */
+export async function rereadRfqEnquiry(rfqId) {
+  const rfq = await one('SELECT source_email_id FROM rfqs WHERE id=$1', [rfqId]);
+  const email = rfq?.source_email_id && (await one('SELECT * FROM emails WHERE id=$1', [rfq.source_email_id]));
+  if (!email) throw Object.assign(new Error('This RFQ was not created from an email'), { status: 400 });
+  return readEnquiryEmail(email);
+}
+
 export async function createRfqFromEmail(emailId, { mailboxId } = {}) {
   const email = await one('SELECT * FROM emails WHERE id=$1', [emailId]);
   if (!email) throw new Error('Email not found');
   if (email.rfq_id) return one('SELECT * FROM rfqs WHERE id=$1', [email.rfq_id]);
   await assertCanCreateRfq(currentTenant());
-  const atts = await q('SELECT filename, content_type, data FROM attachments WHERE email_id=$1 ORDER BY id LIMIT 6', [email.id]);
-  const parsed = await parseEnquiry(`From: ${email.from_addr}\nSubject: ${email.subject}\n\n${email.body_text || ''}`, await blocksFor(atts));
+  const parsed = await readEnquiryEmail(email);
   const party = await findOrCreateParty(email.from_addr, parsed.customer_name);
   const role = party?.is_agent ? 'agent' : 'customer';
   const rfq = await createRfq({

@@ -6,26 +6,11 @@ import { createRequire } from 'node:module';
 
 const XLSX_PATH = createRequire(import.meta.url).resolve('xlsx');
 
-const WORKER = `
-const { parentPort, workerData } = require('node:worker_threads');
-const { buf, mode, sheet, xlsxPath } = workerData;
-const XLSX = require(xlsxPath);
-const wb = XLSX.read(Buffer.from(buf), { type: 'buffer', cellDates: mode !== 'csv' });
-if (mode === 'csv') {
-  parentPort.postMessage(wb.SheetNames.map((n) => ({ name: n, csv: XLSX.utils.sheet_to_csv(wb.Sheets[n], { blankrows: false }) })));
-} else if (mode === 'all') {
-  const out = {};
-  for (const n of wb.SheetNames) out[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '' }).map((r) => JSON.parse(JSON.stringify(r)));
-  parentPort.postMessage(out);
-} else {
-  const ws = (sheet && wb.Sheets[sheet]) || wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { defval: '' }).map((r) => JSON.parse(JSON.stringify(r)));
-  parentPort.postMessage(rows);
-}`;
+const WORKER = new URL('./sheetsWorker.cjs', import.meta.url);
 
 function run(buf, mode, sheet, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(WORKER, { eval: true, workerData: { buf, mode, sheet, xlsxPath: XLSX_PATH }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    const w = new Worker(WORKER, { workerData: { buf, mode, sheet, xlsxPath: XLSX_PATH }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
     const timer = setTimeout(() => { w.terminate(); reject(new Error('Spreadsheet took too long to read')); }, timeoutMs);
     w.once('message', (m) => { clearTimeout(timer); w.terminate(); resolve(m); });
     w.once('error', (e) => { clearTimeout(timer); reject(e); });

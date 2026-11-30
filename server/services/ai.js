@@ -185,10 +185,10 @@ const ENQUIRY_TOOL = {
 
 /** text: the email or message; blocks: its attachments (see extract.js), read together with the text. */
 export async function parseEnquiry(text, blocks = []) {
-  const system = `You read customer shipping enquiries for a C&F (clearing & forwarding) agent in India or Hong Kong and extract structured shipment details. Infer which legs need pricing: e.g. export EXW with door pickup → pickup, export_customs, origin_charges, freight; DDP → all legs. Use today's year when a date has no year. Today: ${new Date().toISOString().slice(0, 10)}.`;
+  const system = `You read customer shipping enquiries for a C&F (clearing & forwarding) agent in India or Hong Kong and extract structured shipment details. Infer which legs need pricing: e.g. export EXW with door pickup → pickup, export_customs, origin_charges, freight; DDP → all legs. Use today's year when a date has no year. Attached packing lists or invoices often give the cargo detail the email leaves out: a packing list may have one sheet per container, so count containers by type (e.g. 'Open top' = 40OT, 'High cube' = 40HC) and total the gross weight and packages across ALL sheets. Work out volume_cbm from the piece dimensions when given (L x W x H in metres, times the number of pieces). In notes, give a short per-container summary and flag any piece too long, wide or high for a standard container (out of gauge). The consignee or buyer on a packing list is the overseas party, not our customer: the customer is the sender of the enquiry or the exporter. Today: ${new Date().toISOString().slice(0, 10)}.`;
   const content = [{ type: 'text', text: (text || '(no message text)').slice(0, 30000) }, ...blocks];
   if (blocks.length) content.push({ type: 'text', text: 'The attachments above are part of this enquiry (e.g. packing list, invoice, booking form). Use them for any detail the message does not give; where they disagree with the message, prefer the message.' });
-  return callTool({ system, content, tool: ENQUIRY_TOOL, maxTokens: 2000 });
+  return callTool({ system, content, tool: ENQUIRY_TOOL, maxTokens: 4000 });
 }
 
 const CLASSIFY_TOOL = {

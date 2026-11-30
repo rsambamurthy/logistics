@@ -61,8 +61,8 @@ export default function RfqNew() {
         {!aiReady && <div className="alert alert-amber small">AI reading is not set up for your company yet, so fill in the shipment details below by hand. An administrator can add the AI key in Settings → AI.</div>}
         <Textarea rows={5} placeholder="Paste the customer's email or WhatsApp message here, and/or attach their files below…" value={enquiry} onChange={(e) => setEnquiry(e.target.value)} />
         <div className="row gap wrap" style={{ marginTop: 8, alignItems: 'center' }}>
-          <label className="btn btn-ghost btn-sm">Attach files<input type="file" multiple hidden accept={READABLE_FILES} onChange={(e) => { setFiles((x) => [...x, ...e.target.files].slice(0, 6)); e.target.value = ''; }} /></label>
-          {files.map((f, i) => <span key={i} className="badge">{f.name} <button type="button" className="link" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>×</button></span>)}
+          <label className="btn btn-ghost btn-sm">Attach files<input type="file" multiple hidden accept={READABLE_FILES} onChange={(e) => { const picked = [...e.target.files]; setFiles((x) => [...x, ...picked].slice(0, 6)); e.target.value = ''; }} /></label>
+          {files.map((f, i) => <span key={i} className="badge" style={{ textTransform: "none" }}>{f.name} <button type="button" className="link" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>×</button></span>)}
           {!files.length && <span className="muted small">PDF, Excel, Word, CSV or photos; up to 6 files.</span>}
         </div>
       </Card>

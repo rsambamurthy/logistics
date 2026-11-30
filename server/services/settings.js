@@ -32,7 +32,7 @@ export const DEFAULTS = {
     terms: 'Rates subject to space and equipment availability at time of booking.\nCharges not mentioned are payable at actuals.\nValidity as stated; surcharges as per carrier at time of shipment.',
   },
   onboarding: { dismissed: false },
-  security: { require_mfa: false }, // Administration > Sign-in: everyone must use two-step sign-in
+  security: { require_mfa: false }, // Administration > Sign-in: everyone must use two-factor authentication
   tracking: {
     provider: 'searates',
     key_enc: null,

@@ -158,7 +158,7 @@ r.get('/users/assignable', h(async (req, res) => res.json(await q('SELECT id, na
 r.post('/users/:id/resend-invite', h(async (req, res) => { await resendInvite(id(req)); res.json({ ok: true }); }));
 r.post('/users/:id/reset-mfa', h(async (req, res) => { await resetMfa(id(req)); res.json(await listUsers()); }));
 
-// ---------- my account: two-step sign-in ----------
+// ---------- my account: two-factor authentication ----------
 r.get('/account/security', h(async (req, res) => res.json(await securityView(req.user.id))));
 r.post('/account/mfa/setup', h(async (req, res) => res.json(await startSetup(req.user))));
 r.post('/account/mfa/enable', mfaLimit, h(async (req, res) => {

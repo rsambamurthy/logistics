@@ -21,7 +21,7 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
   `api.js` sends `X-Requested-With`), `/api/health`, error handler, pino (`lib/log.js`), pg-boss jobs (`server/jobs.js` —
   never `setInterval` for business work), exceljs through `lib/sheets.js` (.xls / .ods converted with LibreOffice),
   versioned migrations: add `server/migrations/tenant/NNN_what.sql` (or `platform/`), never edit one that has run.
-- Staff two-step sign-in like VendorGate: `services/mfa.js`, `/login/mfa`, My account (`pages/Account.jsx`, kit
+- Staff two-factor authentication like VendorGate: `services/mfa.js`, `/login/mfa`, My account (`pages/Account.jsx`, kit
   `TwoStepCard`); admins can require it (`settings.security.require_mfa`) and reset a user's.
 - Migrations are numbered SQL files run by the kit's `runMigrations`, not Drizzle (Quayly is plain JavaScript).
 - zod (`lib/schemas.js`) covers sign-in, sign-up, users, roles, sign-in security and mailboxes; business routes still

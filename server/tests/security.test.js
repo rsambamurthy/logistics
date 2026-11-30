@@ -28,7 +28,7 @@ test('input checks: bad sign-in, user and mailbox bodies list what is wrong', ()
   assert.throws(() => validate(CodeBody, { code: '12' }), /6-digit/);
 });
 
-test('a half-finished two-step sign-in is never accepted as a session', () => {
+test('a half-finished two-factor authentication is never accepted as a session', () => {
   const secret = process.env.APP_SECRET || 'dev-only-secret-change-me';
   const pending = jwt.sign({ id: 1, tid: 1, ep: 0, mfa: 1 }, secret);
   const full = jwt.sign({ id: 1, tid: 1, ep: 0 }, secret);
@@ -36,7 +36,7 @@ test('a half-finished two-step sign-in is never accepted as a session', () => {
   assert.equal(decode({ cookies: { aq_session: full } }).id, 1);
 });
 
-test('until two-step sign-in is set up (when required), only the set-up calls are open, and each has an access rule', () => {
+test('until two-factor authentication is set up (when required), only the set-up calls are open, and each has an access rule', () => {
   for (const p of ['/session', '/logout', '/account/security', '/account/mfa/setup', '/account/mfa/enable']) assert.ok(MFA_SETUP_PATHS.test(p), p);
   for (const p of ['/rfqs', '/account/mfa/disable', '/users', '/settings/security']) assert.ok(!MFA_SETUP_PATHS.test(p), p);
   for (const r of ['GET /account/security', 'POST /account/mfa/setup', 'POST /account/mfa/enable', 'POST /account/mfa/disable', 'POST /users/:id/reset-mfa', 'PUT /settings/security']) assert.ok(ROUTES[r], r);

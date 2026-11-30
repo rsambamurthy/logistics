@@ -82,7 +82,7 @@ function decode(req) {
   }
 }
 
-// What a user who must still set up two-step sign-in may reach.
+// What a user who must still set up two-factor authentication may reach.
 export const MFA_SETUP_PATHS = /^\/(session|logout|account\/security|account\/mfa\/(setup|enable))$/;
 
 /** Authenticate, then continue the request inside the tenant's context. */
@@ -101,7 +101,7 @@ export async function requireAuth(req, res, next) {
       delete u.mfa_enabled_at;
       u.mfa_setup_required = !u.mfa_enabled && (await mfaRequired());
       if (u.mfa_setup_required && !MFA_SETUP_PATHS.test(req.path)) {
-        return res.status(403).json({ error: 'Your workspace requires two-step sign-in. Set it up to continue.', code: 'mfa_setup_required' });
+        return res.status(403).json({ error: 'Your workspace requires two-factor authentication. Set it up to continue.', code: 'mfa_setup_required' });
       }
       const roles = await rolesOf(u.id);
       req.user = { ...u, roles, platform_admin: isPlatformAdmin(u.email), perms: await permissionsFor(roles) };

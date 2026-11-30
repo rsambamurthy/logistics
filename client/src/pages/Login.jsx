@@ -62,7 +62,7 @@ export default function Login({ onDone }) {
           </>
         ) : mode === 'code' ? (
           <>
-            <p className="muted">{recovery ? 'Enter one of the recovery codes you saved when you set up two-step sign-in.' : 'Enter the 6-digit code from your authenticator app.'}</p>
+            <p className="muted">{recovery ? 'Enter one of the recovery codes you saved when you set up two-factor authentication.' : 'Enter the 6-digit code from your authenticator app.'}</p>
             {recovery
               ? <Field label="Recovery code"><Input value={code} onChange={(e) => setCode(e.target.value)} autoFocus autoComplete="off" /></Field>
               : <OtpInput value={code} onChange={setCode} autoFocus />}

@@ -1,7 +1,8 @@
 // Reusable UI building blocks. Every page composes these — no page-specific copies.
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Alert, Badge as KitBadge, Button as KitButton, Modal as KitModal, Spinner as KitSpinner } from '@integrata/ui';
+import { Alert, Badge as KitBadge, Button as KitButton, Modal as KitModal, Spinner as KitSpinner, Card as KitCard, PageHeader as KitPageHeader,
+  Field as KitField, FieldGrid, Table as KitTable, Stat as KitStat, ToastProvider, useToast, money as kitMoney, num, fmtDate, fmtDateTime } from '@integrata/ui';
 
 export { Alert };
 
@@ -14,40 +15,12 @@ export function Button({ variant = 'primary', ...p }) {
 
 export const Spinner = () => <KitSpinner small />;
 
-export function Card({ title, actions, children, className = '' }) {
-  return (
-    <section className={`card ${className}`}>
-      {(title || actions) && (
-        <header className="card-h">
-          <h3>{title}</h3>
-          <div className="row gap">{actions}</div>
-        </header>
-      )}
-      {children}
-    </section>
-  );
-}
-
-export function PageHeader({ title, sub, actions }) {
-  return (
-    <div className="page-h">
-      <div>
-        <h1>{title}</h1>
-        {sub && <div className="muted">{sub}</div>}
-      </div>
-      <div className="row gap">{actions}</div>
-    </div>
-  );
-}
-
-export function Field({ label, hint, children, span = 1 }) {
-  return (
-    <label className="field" style={{ gridColumn: `span ${span}` }}>
-      <span className="field-l">{label}</span>
-      {children}
-      {hint && <span className="field-hint">{hint}</span>}
-    </label>
-  );
+// Card, page header, fields, tables, stat tiles, toasts and number / date formats come from the Integrata UI kit;
+// these wrappers keep Quayly's prop names (hint, tone="warn", cols) so pages don't change.
+export const Card = (p) => <KitCard {...p} />;
+export const PageHeader = (p) => <KitPageHeader {...p} />;
+export function Field({ label, hint, children, span }) {
+  return <KitField label={label} help={hint} span={span}>{children}</KitField>;
 }
 
 export const Input = (p) => <input className="input" {...p} value={p.value ?? ''} />;
@@ -79,7 +52,7 @@ export function Check({ label, checked, onChange }) {
 export function FormGrid({ fields, value, onChange, cols = 3 }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
   return (
-    <div className="grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+    <FieldGrid cols={cols}>
       {fields.map((f) => (
         <Field key={f.key} label={f.label} hint={f.hint} span={f.span}>
           {f.type === 'select' ? (
@@ -93,29 +66,11 @@ export function FormGrid({ fields, value, onChange, cols = 3 }) {
           )}
         </Field>
       ))}
-    </div>
+    </FieldGrid>
   );
 }
 
-export function Table({ columns, rows, empty = 'Nothing here yet', onRowClick, rowKey = 'id', rowClass }) {
-  if (!rows?.length) return <div className="empty">{empty}</div>;
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>{columns.map((c) => <th key={c.key || c.label} style={{ textAlign: c.align }}>{c.label}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r[rowKey] ?? i} onClick={onRowClick ? () => onRowClick(r) : undefined} className={[onRowClick ? 'clickable' : '', rowClass ? rowClass(r) : ''].filter(Boolean).join(' ')}>
-              {columns.map((c) => <td key={c.key || c.label} style={{ textAlign: c.align }}>{c.render ? c.render(r) : r[c.key]}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+export const Table = (p) => <KitTable {...p} />;
 
 const STATUS_COLORS = {
   draft: 'grey', pending: 'grey', sent: 'blue', reminded: 'amber', replied: 'green', quoting: 'blue', quoted: 'purple', awarded: 'green', closed: 'grey', failed: 'red', declined: 'red',
@@ -146,36 +101,14 @@ export function Tabs({ tabs, active, onChange }) {
   );
 }
 
-export function Stat({ label, value, tone }) {
-  return (
-    <div className={`stat ${tone || ''}`}>
-      <b>{value}</b>
-      <span>{label}</span>
-    </div>
-  );
-}
+const STAT_TONES = { warn: 'warning', good: 'success', bad: 'error' };
+export const Stat = ({ label, value, tone }) => <KitStat label={label} value={value} tone={STAT_TONES[tone] || tone || undefined} />;
 
-export const money = (n, cur) => (n === null || n === undefined ? '—' : `${cur ? cur + ' ' : ''}${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
-export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+/** Money with its currency code ("USD 12,500.00"); without a currency, just the amount with two decimals. */
+export const money = (n, cur) => (n === null || n === undefined || n === '' ? '—' : cur ? kitMoney(n, cur, { display: 'code' }) : num(Number(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+export { fmtDate, fmtDateTime };
 
-// ---- toast ----
-const ToastCtx = createContext(() => {});
-export function ToastProvider({ children }) {
-  const [items, setItems] = useState([]);
-  const push = useCallback((text, type = 'ok') => {
-    const id = Math.random();
-    setItems((x) => [...x, { id, text, type }]);
-    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), type === 'error' ? 7000 : 3500);
-  }, []);
-  return (
-    <ToastCtx.Provider value={push}>
-      {children}
-      <div className="toasts">{items.map((t) => <div key={t.id} className={`toast toast-${t.type}`}>{t.text}</div>)}</div>
-    </ToastCtx.Provider>
-  );
-}
-export const useToast = () => useContext(ToastCtx);
+export { ToastProvider, useToast };
 
 /** Load data with loading/error state and a reload function. */
 /**

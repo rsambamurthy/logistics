@@ -19,7 +19,7 @@ export default function Subscription({ admin }) {
   return (
     <>
       <PageHeader title="Subscription" sub="Your plan, usage and billing" actions={online_payment && tenant.has_subscription && <Button variant="ghost" busy={busy === 'r'} onClick={() => run('r', async () => { b.setData(await api.post('/billing/refresh')); window.dispatchEvent(new Event('aq:session')); }, 'Status refreshed')}>I've paid, refresh</Button>} />
-      <div className="stats">
+      <div className="stat-grid">
         <Stat label="Status" value={<Badge color={access.ok ? 'green' : 'red'}>{STATE_LABEL[access.state] || access.state}</Badge>} />
         <Stat label="Plan" value={tenant.plan_name} />
         <Stat label={access.state === 'trialing' ? 'Trial ends' : 'Paid until'} value={fmtDate(access.state === 'trialing' ? tenant.trial_ends_at : tenant.current_period_end)} />

@@ -61,7 +61,7 @@ export default function HistoryImport() {
 
         {preview && (
           <div className="stack" style={{ marginTop: 14 }}>
-            <div className="stats">
+            <div className="stat-grid">
               <Stat n={c.enquiries} label="enquiries" sub={preview.from && `${fmtDate(preview.from)} – ${fmtDate(preview.to)}`} />
               <Stat n={c.agent_quotes} label="agent quotes" sub={`${c.no_reply} asked, no reply`} />
               <Stat n={preview.agents} label="agents" />

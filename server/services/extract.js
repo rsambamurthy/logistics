@@ -1,5 +1,6 @@
 // Turns email attachments into content blocks the AI can read.
 import { sheetsAsCsv } from '../lib/sheets.js';
+import { docxText } from '../lib/docx.js';
 
 const MAX_TEXT = 60000;
 
@@ -11,6 +12,11 @@ async function sheetToText(buf) {
 /** Content blocks for several attachments. */
 export async function blocksFor(atts) {
   return (await Promise.all((atts || []).map(attachmentBlocks))).flat();
+}
+
+/** Same as blocksFor, for attachments straight from the mail parser or an upload ({ filename, contentType|mimetype, content|buffer }). */
+export function blocksForRaw(files) {
+  return blocksFor((files || []).map((f) => ({ filename: f.filename || f.originalname, content_type: f.contentType || f.mimetype, data: f.content || f.buffer })));
 }
 
 /** Returns Anthropic content blocks for one attachment. */
@@ -37,6 +43,16 @@ export async function attachmentBlocks(att) {
     } catch (e) {
       return [{ type: 'text', text: `[Attachment ${name}: could not read spreadsheet: ${e.message}]` }];
     }
+  }
+  if (/wordprocessingml/.test(type) || /\.docx$/i.test(name)) {
+    try {
+      return [{ type: 'text', text: `Attachment: ${name}\n${docxText(data).slice(0, MAX_TEXT)}` }];
+    } catch (e) {
+      return [{ type: 'text', text: `[Attachment ${name}: could not read Word file: ${e.message}]` }];
+    }
+  }
+  if (/msword/.test(type) || /\.doc$/i.test(name)) {
+    return [{ type: 'text', text: `[Attachment ${name}: old Word format (.doc); ask the sender for .docx or PDF]` }];
   }
   if (type.startsWith('text/') || /\.(txt|html?)$/i.test(name)) {
     return [{ type: 'text', text: `Attachment: ${name}\n${data.toString('utf8').slice(0, MAX_TEXT)}` }];

@@ -10,7 +10,7 @@ import { createRfq, updateRfq, duplicateRfq, loadRfq, ownRatesInvite, sendRfq, s
 import { ingestManual, parseEmail, assignEmail, saveQuote } from '../services/replies.js';
 import { createRfqFromEmail } from '../services/intake.js';
 import { listCards, getCard, saveCard, copyCard, deleteCard, applyRateCards, templateWorkbook, importRateCards, expiringCount, rememberQuote, saveCards } from '../services/rateCards.js';
-import { attachmentBlocks } from '../services/extract.js';
+import { attachmentBlocks, blocksForRaw } from '../services/extract.js';
 import { parseEnquiry, readRateSheet } from '../services/ai.js';
 import { previewCustomerQuote, saveCustomerQuote, renderPdf, emailCustomerQuote, followUpQuote, markLost, LOST_REASONS, decideApproval, acceptQuote, rfqFamily, approvalFor, withApprovalRights, approvableRoles } from '../services/customerQuote.js';
 import { roleExists } from '../services/roles.js';
@@ -279,7 +279,11 @@ r.get('/rfqs', h(async (req, res) => {
     (SELECT count(*)::int FROM agent_quotes q WHERE q.rfq_id=r.id AND NOT q.superseded AND NOT q.verified AND NOT q.declined) AS to_review
     FROM rfqs r LEFT JOIN agents p ON p.id=r.requester_id ${ownRfqSql('r') ? `WHERE ${ownRfqSql('r')}` : ''} ORDER BY r.id DESC LIMIT 500`));
 }));
-r.post('/enquiry/parse', h(async (req, res) => res.json(await parseEnquiry(req.body.text || ''))));
+r.post('/enquiry/parse', upload.array('files', 6), h(async (req, res) => {
+  const blocks = await blocksForRaw(req.files);
+  if (!String(req.body.text || '').trim() && !blocks.length) return res.status(400).json({ error: 'Paste the enquiry or attach its file' });
+  res.json(await parseEnquiry(req.body.text || '', blocks));
+}));
 r.post('/rfqs', h(async (req, res) => {
   await assertCanCreateRfq(req.tenant);
   const rfq = await createRfq(req.body, req.user.id);

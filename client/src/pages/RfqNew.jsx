@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { PageHeader, Card, Button, Textarea, useLoad, useAction, useToast } from '../components/ui.jsx';
+import { PageHeader, Card, Button, Textarea, useLoad, useAction, useToast, READABLE_FILES } from '../components/ui.jsx';
 import { ShipmentForm, AgentPicker } from '../components/rfq.jsx';
 
 const EMPTY = { requester_role: 'customer', mode: 'FCL', containers: [{ type: '40HC', qty: 1 }], legs: ['freight'] };
@@ -16,10 +16,14 @@ export default function RfqNew() {
   const [rfq, setRfq] = useState(EMPTY);
   const [invites, setInvites] = useState([]);
   const [enquiry, setEnquiry] = useState('');
+  const [files, setFiles] = useState([]);
   const [busy, run] = useAction();
 
   const readEnquiry = () => run('ai', async () => {
-    const r = await api.post('/enquiry/parse', { text: enquiry });
+    const fd = new FormData();
+    fd.append('text', enquiry);
+    files.forEach((f) => fd.append('files', f));
+    const r = await api.form('/enquiry/parse', fd);
     const n = (r.customer_name || '').toLowerCase();
     const match = n && (parties.data || []).find((c) => c.company.toLowerCase().includes(n) || n.includes(c.company.toLowerCase()));
     setRfq((x) => ({
@@ -53,9 +57,14 @@ export default function RfqNew() {
   return (
     <>
       <PageHeader title="New RFQ" sub="Paste the customer's enquiry, check the details, pick partner agents, send." />
-      <Card title="1. Enquiry from customer or partner agent (optional)" actions={<Button variant="ghost" busy={busy === 'ai'} disabled={!enquiry.trim() || !aiReady} title={aiReady ? '' : 'AI reading is not set up yet'} onClick={readEnquiry}>Read with AI</Button>}>
+      <Card title="1. Enquiry from customer or partner agent (optional)" actions={<Button variant="ghost" busy={busy === 'ai'} disabled={(!enquiry.trim() && !files.length) || !aiReady} title={aiReady ? '' : 'AI reading is not set up yet'} onClick={readEnquiry}>Read with AI</Button>}>
         {!aiReady && <div className="alert alert-amber small">AI reading is not set up for your company yet, so fill in the shipment details below by hand. An administrator can add the AI key in Settings → AI.</div>}
-        <Textarea rows={5} placeholder="Paste the customer's email or WhatsApp message here…" value={enquiry} onChange={(e) => setEnquiry(e.target.value)} />
+        <Textarea rows={5} placeholder="Paste the customer's email or WhatsApp message here, and/or attach their files below…" value={enquiry} onChange={(e) => setEnquiry(e.target.value)} />
+        <div className="row gap wrap" style={{ marginTop: 8, alignItems: 'center' }}>
+          <label className="btn btn-ghost btn-sm">Attach files<input type="file" multiple hidden accept={READABLE_FILES} onChange={(e) => { setFiles((x) => [...x, ...e.target.files].slice(0, 6)); e.target.value = ''; }} /></label>
+          {files.map((f, i) => <span key={i} className="badge">{f.name} <button type="button" className="link" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>×</button></span>)}
+          {!files.length && <span className="muted small">PDF, Excel, Word, CSV or photos; up to 6 files.</span>}
+        </div>
       </Card>
       <Card title="2. Shipment">
         <ShipmentForm value={rfq} onChange={setRfq} parties={parties.data || []} mailboxes={mailboxes.data || []} />

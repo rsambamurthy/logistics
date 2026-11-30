@@ -1,7 +1,7 @@
 // Reply pipeline: match inbound email to an RFQ invite, store it, and read it with AI.
 import { q, one, tx } from '../db.js';
 import { TAG_REGEX } from './templates.js';
-import { blocksFor, htmlToText } from './extract.js';
+import { blocksFor, blocksForRaw, htmlToText } from './extract.js';
 import { parseAgentReply, classifyEmail } from './ai.js';
 import { readRatesFromEmail } from './rateMail.js';
 import { maybeReadInvoiceEmail } from './agentInvoices.js';
@@ -106,7 +106,13 @@ export async function ingestInbound(mb, parsed) {
     status = 'requester';
   } else if (!invite || method === 'sender') {
     // weak or no match: let the AI decide whether this is a quote reply or a new enquiry
-    classified = await classifySafe({ from_addr: from, subject: parsed.subject, body_text: text });
+    // a short covering note ("PFA enquiry") needs the attachment itself to tell what the email is
+    const shortNote = (text || '').replace(/\s+/g, ' ').trim().length < 400;
+    classified = await classifySafe({
+      from_addr: from, subject: parsed.subject, body_text: text,
+      attachment_names: mailAttachments.map((a) => a.filename),
+      attachment_blocks: shortNote ? await blocksForRaw(mailAttachments.slice(0, 2)).catch(() => []) : [],
+    });
     if (classified?.type === 'new_enquiry' && classified.confidence >= 0.6) {
       invite = null;
       kind = 'enquiry';

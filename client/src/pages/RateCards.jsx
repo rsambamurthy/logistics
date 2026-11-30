@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { RateCardRenewals } from '../components/planning.jsx';
 import { useCan } from '../components/session.js';
-import { PageHeader, Card, Table, Button, Modal, FormGrid, Field, Select, Badge, Loading, ErrorBox, useLoad, useAction, fmtDate, money } from '../components/ui.jsx';
+import { PageHeader, Card, Table, Button, Modal, FormGrid, Field, Select, Badge, Loading, ErrorBox, useLoad, useAction, fmtDate, money, READABLE_FILES } from '../components/ui.jsx';
 import { ChargeLinesTable } from '../components/rfq.jsx';
 
 const PLACE_HINT = {
@@ -181,7 +181,7 @@ function AiReadModal({ vendors, onClose, onDone }) {
         <div className="stack">
           <p className="muted">Upload a carrier's or agent's rate sheet in any layout (PDF, Excel, photo) or paste the email text. The AI turns it into rate cards for you to check before saving.</p>
           <Field label="Whose rates are these?"><Select placeholder="Our own rates" options={vendors.map((v) => ({ value: v.id, label: v.company }))} value={vendor} onChange={(e) => setVendor(e.target.value)} /></Field>
-          <Field label="Rate sheet file"><input type="file" accept=".pdf,.xlsx,.xls,.csv,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files[0])} /></Field>
+          <Field label="Rate sheet file"><input type="file" accept={READABLE_FILES} onChange={(e) => setFile(e.target.files[0])} /></Field>
           <Field label="…or paste the rates"><textarea className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} /></Field>
         </div>
       ) : (

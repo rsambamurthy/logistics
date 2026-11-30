@@ -183,9 +183,12 @@ const ENQUIRY_TOOL = {
   },
 };
 
-export async function parseEnquiry(text) {
+/** text: the email or message; blocks: its attachments (see extract.js), read together with the text. */
+export async function parseEnquiry(text, blocks = []) {
   const system = `You read customer shipping enquiries for a C&F (clearing & forwarding) agent in India or Hong Kong and extract structured shipment details. Infer which legs need pricing: e.g. export EXW with door pickup → pickup, export_customs, origin_charges, freight; DDP → all legs. Use today's year when a date has no year. Today: ${new Date().toISOString().slice(0, 10)}.`;
-  return callTool({ system, content: [{ type: 'text', text: text.slice(0, 30000) }], tool: ENQUIRY_TOOL, maxTokens: 2000 });
+  const content = [{ type: 'text', text: (text || '(no message text)').slice(0, 30000) }, ...blocks];
+  if (blocks.length) content.push({ type: 'text', text: 'The attachments above are part of this enquiry (e.g. packing list, invoice, booking form). Use them for any detail the message does not give; where they disagree with the message, prefer the message.' });
+  return callTool({ system, content, tool: ENQUIRY_TOOL, maxTokens: 2000 });
 }
 
 const CLASSIFY_TOOL = {
@@ -208,7 +211,8 @@ const CLASSIFY_TOOL = {
 
 export async function classifyEmail(email) {
   const system = 'You triage incoming emails for a freight forwarder / C&F agent in India or Hong Kong. The company both asks partner agents for rates and receives rate requests from customers and partner agents. Decide what this email is.';
-  const content = [{ type: 'text', text: `From: ${email.from_addr}\nSubject: ${email.subject}\n\n${(email.body_text || '').slice(0, 15000)}` }];
+  const names = (email.attachment_names || []).filter(Boolean);
+  const content = [{ type: 'text', text: `From: ${email.from_addr}\nSubject: ${email.subject}${names.length ? `\nAttachments: ${names.join(', ')}` : ''}\n\n${(email.body_text || '').slice(0, 15000)}` }, ...(email.attachment_blocks || [])];
   return callTool({ system, content, tool: CLASSIFY_TOOL, maxTokens: 500 });
 }
 

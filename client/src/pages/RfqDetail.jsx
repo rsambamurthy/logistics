@@ -5,7 +5,7 @@ import OwnerPicker from '../components/OwnerPicker.jsx';
 import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { ReplyForecast, ReadyBanner, SmartCombo, RfqPlanning } from '../components/planning.jsx';
-import { ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime } from '../components/ui.jsx';
+import { ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES } from '../components/ui.jsx';
 import { ShipmentForm, AgentPicker, QuoteEditor, routeOf, cargoOf } from '../components/rfq.jsx';
 import CustomerQuoteTab from '../components/CustomerQuoteTab.jsx';
 import ActivityList from '../components/ActivityList.jsx';
@@ -187,7 +187,7 @@ function ManualReplyModal({ invite, onClose, onDone }) {
     <Modal title={`Log a reply from ${invite.agent_company}`} onClose={onClose} footer={<Button busy={busy} onClick={submit}>Save & read with AI</Button>}>
       <p className="muted small">Use this if the agent replied somewhere else (personal inbox, WhatsApp). Paste the text and/or attach their rate sheet.</p>
       <Field label="Reply text"><Textarea rows={8} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Field>
-      <Field label="Attachments"><input type="file" multiple onChange={(e) => setF({ ...f, files: [...e.target.files] })} /></Field>
+      <Field label="Attachments"><input type="file" multiple accept={READABLE_FILES} onChange={(e) => setF({ ...f, files: [...e.target.files] })} /></Field>
     </Modal>
   );
 }

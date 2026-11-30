@@ -5,6 +5,7 @@ import { parseEnquiry } from './ai.js';
 import { createRfq } from './rfq.js';
 import { applyRateCards } from './rateCards.js';
 import { audit } from './audit.js';
+import { blocksFor } from './extract.js';
 
 function companyFromAddress(addr = '') {
   const domain = addr.split('@')[1] || addr;
@@ -32,7 +33,8 @@ export async function createRfqFromEmail(emailId, { mailboxId } = {}) {
   if (!email) throw new Error('Email not found');
   if (email.rfq_id) return one('SELECT * FROM rfqs WHERE id=$1', [email.rfq_id]);
   await assertCanCreateRfq(currentTenant());
-  const parsed = await parseEnquiry(`From: ${email.from_addr}\nSubject: ${email.subject}\n\n${email.body_text || ''}`);
+  const atts = await q('SELECT filename, content_type, data FROM attachments WHERE email_id=$1 ORDER BY id LIMIT 6', [email.id]);
+  const parsed = await parseEnquiry(`From: ${email.from_addr}\nSubject: ${email.subject}\n\n${email.body_text || ''}`, await blocksFor(atts));
   const party = await findOrCreateParty(email.from_addr, parsed.customer_name);
   const role = party?.is_agent ? 'agent' : 'customer';
   const rfq = await createRfq({

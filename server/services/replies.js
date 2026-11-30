@@ -144,14 +144,18 @@ export async function ingestInbound(mb, parsed) {
     at: parsed.date,
   });
   if (kind === 'enquiry') {
-    await createRfqFromEmail(email.id, { mailboxId: mb.id }).catch((e) => q("UPDATE emails SET parse_status='error', parse_error=$1 WHERE id=$2", [e.message.slice(0, 500), email.id]));
-    return email;
+    await createRfqFromEmail(email.id, { mailboxId: mb.id }).catch((e) => {
+      console.error('enquiry → RFQ failed', email.id, e.message);
+      return q("UPDATE emails SET parse_status='error', parse_error=$1 WHERE id=$2", [e.message.slice(0, 500), email.id]);
+    });
+    return (await one('SELECT * FROM emails WHERE id=$1', [email.id])) || email;
   }
   if (kind === 'rate_sheet') {
     readRatesFromEmail(email.id).catch((e) => console.error('rate sheet read failed', email.id, e.message));
     return email;
   }
   await maybeAutoParse(email);
+  if (classified) email.classified = `${classified.type} ${Math.round((classified.confidence || 0) * 100)}%`;
   return email;
 }
 
@@ -176,6 +180,7 @@ export async function ingestManual({ invite, from, subject, text, files }) {
   });
   await q("UPDATE emails SET kind='manual_reply' WHERE id=$1", [email.id]);
   await maybeAutoParse(email);
+  if (classified) email.classified = `${classified.type} ${Math.round((classified.confidence || 0) * 100)}%`;
   return email;
 }
 

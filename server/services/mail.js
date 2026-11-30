@@ -103,6 +103,17 @@ function imapClient(mb) {
 
 let polling = false;
 
+/** One log line per incoming email: who, what, and what Quayly did with it. */
+function inboundSummary(parsed, email, mb) {
+  const from = parsed.from?.value?.[0]?.address || '?';
+  const atts = (parsed.attachments || []).length;
+  const head = `from ${from} "${String(parsed.subject || '').slice(0, 80)}"${atts ? ` (${atts} attachment${atts > 1 ? 's' : ''})` : ''}`;
+  if (!email) return `${head} → skipped (${from.toLowerCase() === String(mb.from_email).toLowerCase() ? 'sent from the mailbox itself' : 'already read'})`;
+  const where = email.kind === 'enquiry' ? `new enquiry${email.rfq_id ? ' → RFQ created' : ' → RFQ not created (see Unmatched mail)'}`
+    : email.invite_id ? 'agent reply' : email.job_id ? 'job / booking mail' : email.kind || (email.rfq_id ? 'linked to RFQ' : 'unmatched');
+  return `${head} → ${where}${email.classified ? ` (AI: ${email.classified})` : ''}`;
+}
+
 /** Fetch new messages from one mailbox and hand them to the reply pipeline. */
 export async function pollMailbox(mb) {
   const client = imapClient(mb);
@@ -125,8 +136,9 @@ export async function pollMailbox(mb) {
         if (msg?.source) {
           const parsed = await simpleParser(msg.source);
           try {
-            await ingestInbound(mb, parsed);
+            const email = await ingestInbound(mb, parsed);
             count++;
+            console.log(`mailbox ${mb.label || mb.id}: ${inboundSummary(parsed, email, mb)}`);
           } catch (e) {
             console.error('ingest failed', uid, e.message);
           }

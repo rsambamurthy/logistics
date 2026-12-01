@@ -101,6 +101,15 @@ test('VendorGate link, expected shipments and the public API', { skip: !ok && 'n
   assert.equal(rfq.delivery_place, 'Chennai Plant');
   await assert.rejects(runAsTenant(tenant, () => rfqFromProjection(p.id, user.id)), /already made/);
 
+  // the agent can set an order aside and bring it back
+  const { setStatus, listProjections } = await import('../services/projections.js');
+  const other = (await get('/shipment-projections?status=EXPECTED')).body.items.find((x) => x.poNumber === 'PO-SAP-1');
+  await runAsTenant(tenant, () => setStatus(other.id, 'cancelled'));
+  assert.equal((await get(`/shipment-projections/${other.id}`)).body.status, 'CANCELLED');
+  assert.equal((await runAsTenant(tenant, () => listProjections({ status: 'cancelled' }))).total, 1);
+  await runAsTenant(tenant, () => setStatus(other.id, 'expected'));
+  await assert.rejects(runAsTenant(tenant, () => setStatus(other.id, 'gone')), /Unknown status/);
+
   // a revoked key stops working
   const keys = await (await import('../db.js')).pq('SELECT id FROM api_keys WHERE tenant_id=$1', [tenant.id]);
   await revokeKey(tenant.id, keys[0].id);

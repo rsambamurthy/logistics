@@ -49,6 +49,12 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
   - `/freight-enquiries` (+ `/cancel`, `/accept`, quotation PDF), `/bookings`, `/freight-invoices` (+ PDF).
 
   The views are in `services/buyerApi.js`. Enquiries go through the same `rfqFromEnquiry` / `cancelEnquiry` / `acceptFromBuyer` as the VendorGate link, with an origin from `originOfKey` instead of `originOfLink`. Tests: `tests/buyerApi.test.js`.
+- Sign in with Integrata (step 5, the Integrata account service): the kit's `integrataSignIn` / `integrataRoutes` /
+  `matchIntegrataUser` — never re-written here. `services/integrata.js` (link / unlink: platform `tenants.integrata_org_id`,
+  setting `integrata`; `staffFor`: users by `users.integrata_sub`, else once by confirmed email; nobody created;
+  `passwordRefusal` used by `login()`), `routes/integrata.js` mounted at `/api/auth/integrata` behind `optionalAuth`,
+  Administration > Users: `/settings/integrata`. Integrata sessions carry `ts` (two-step done at Integrata) so no second
+  set-up is asked. Rate limits now come from the kit (`lib/rateLimit.js` wraps them). Test: `tests/integrata.test.js`.
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

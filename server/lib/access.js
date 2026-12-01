@@ -32,6 +32,9 @@ export const ROUTES = {
   'POST /account/mfa/enable': { perm: 'any' },
   'POST /account/mfa/disable': { perm: 'any' },
   'PUT /settings/security': { perm: 'users.manage' },
+  'GET /settings/integrata': { perm: 'users.manage' },
+  'PUT /settings/integrata': { perm: 'users.manage' },
+  'DELETE /settings/integrata': { perm: 'users.manage' },
   'GET /roles': { perm: ['users.manage', 'settings.manage'] }, // approval levels in Pricing pick a role
   'POST /roles': { perm: 'users.manage' },
   'PUT /roles/:key': { perm: 'users.manage' },

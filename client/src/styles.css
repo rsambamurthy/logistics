@@ -174,3 +174,8 @@ ul.reasons li { margin: 2px 0; }
 ol.howto { margin: 0 0 12px; padding-left: 20px; line-height: 1.7; }
 .login.wide-login { width: min(640px, 94vw); }
 .narrow-page { max-width: 760px; }
+
+/* Sign in with Integrata (login page) */
+.login .integrata-btn { display: flex; justify-content: center; text-decoration: none; }
+.or-line { display: flex; align-items: center; gap: 10px; }
+.or-line::before, .or-line::after { content: ''; flex: 1; border-top: 1px solid var(--ig-line); }

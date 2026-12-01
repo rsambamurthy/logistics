@@ -8,6 +8,7 @@ import { sendInvite } from './services/accountTokens.js';
 import { permissionsFor, roleExists, rolesOf, setUserRoles } from './services/roles.js';
 import { log } from './lib/log.js';
 import { checkCode, mfaRequired } from './services/mfa.js';
+import { passwordRefusal } from './services/integrata.js';
 
 const SECRET = () => process.env.APP_SECRET || (process.env.NODE_ENV === 'production' ? null : 'dev-only-secret-change-me');
 const COOKIE = 'aq_session';
@@ -18,8 +19,9 @@ const err = (msg, status) => Object.assign(new Error(msg), { status });
 export const isPlatformAdmin = (email) =>
   String(process.env.PLATFORM_ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean).includes(String(email || '').toLowerCase());
 
-export function issue(res, user, tenantId) {
-  const token = jwt.sign({ id: user.id, tid: tenantId, ep: user.session_epoch || 0 }, SECRET(), { expiresIn: '7d' });
+/** The session cookie. `twoStep`: two-step sign-in was done elsewhere (Sign in with Integrata), so none is asked here. */
+export function issue(res, user, tenantId, { twoStep = false } = {}) {
+  const token = jwt.sign({ id: user.id, tid: tenantId, ep: user.session_epoch || 0, ...(twoStep ? { ts: 1 } : {}) }, SECRET(), { expiresIn: '7d' });
   res.cookie(COOKIE, token, { ...cookieOpts(), maxAge: 7 * 864e5 });
 }
 
@@ -44,6 +46,9 @@ export async function login(res, email, password) {
   // checked only after the password, so this message never reveals that an account exists
   if (u.disabled_at) throw err('Your access has been switched off. Ask your company admin.', 403);
   if (!u.email_verified_at) throw Object.assign(err('Please confirm your email first. Use the link we emailed you.', 403), { code: 'unverified' });
+  // Sign in with Integrata may limit passwords to administrators (break-glass) or switch them off.
+  const refusal = await runAsTenant(tenant, async () => passwordRefusal(tenant, (await permissionsFor(await rolesOf(u.id))).includes('users.manage')));
+  if (refusal) throw refusal;
   if (u.mfa_enabled_at) {
     const pending = jwt.sign({ id: u.id, tid: tenant.id, ep: u.session_epoch || 0, mfa: 1 }, SECRET(), { expiresIn: '5m' });
     res.cookie(MFA_COOKIE, pending, { ...cookieOpts(), maxAge: 5 * 60e3 });
@@ -99,7 +104,7 @@ export async function requireAuth(req, res, next) {
       delete u.disabled_at;
       u.mfa_enabled = !!u.mfa_enabled_at;
       delete u.mfa_enabled_at;
-      u.mfa_setup_required = !u.mfa_enabled && (await mfaRequired());
+      u.mfa_setup_required = !u.mfa_enabled && !p.ts && (await mfaRequired());
       if (u.mfa_setup_required && !MFA_SETUP_PATHS.test(req.path)) {
         return res.status(403).json({ error: 'Your workspace requires two-factor authentication. Set it up to continue.', code: 'mfa_setup_required' });
       }
@@ -112,6 +117,12 @@ export async function requireAuth(req, res, next) {
       next(e);
     }
   });
+}
+
+/** Like requireAuth, but carries on without a user when nobody (valid) is signed in. */
+export function optionalAuth(req, res, next) {
+  if (!decode(req)) return next();
+  requireAuth(req, { status: () => ({ json: () => next() }) }, next);
 }
 
 /** Kept for routers outside the permission map; same as the users.manage permission. */

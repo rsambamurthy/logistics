@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { migrate } from './db.js';
 import api from './routes/api.js';
 import v1 from './routes/v1.js';
+import integrataRouter from './routes/integrata.js';
+import { optionalAuth } from './auth.js';
 import { PRODUCT } from './lib/brand.js';
 import { liveSideEffects } from './lib/runtime.js';
 import { securityHeaders, noStore, csrfGuard, healthHandler, errorHandler } from '@integrata/server-kit';
@@ -29,6 +31,8 @@ app.get('/healthz', (req, res) => res.json({ ok: true }));
 // Razorpay webhook, which is checked by its signature.
 app.use('/api', noStore, csrfGuard({ exempt: (p) => p === '/billing/razorpay/webhook' }));
 app.use('/api/v1', v1);
+// Sign in with Integrata (the kit's routes); an admin's session is needed to link the workspace.
+app.use('/api/auth/integrata', optionalAuth, integrataRouter);
 app.use('/api', api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

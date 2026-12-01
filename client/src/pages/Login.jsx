@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Button, Field, Input, Select } from '../components/ui.jsx';
 import { Brand, PRODUCT } from '../components/Brand.jsx';
@@ -8,7 +8,10 @@ import { OtpInput } from '@integrata/ui';
 export default function Login({ onDone }) {
   const [mode, setMode] = useState(new URLSearchParams(location.search).has('signup') ? 'signup' : 'signin');
   const [f, setF] = useState({ company: '', name: '', email: '', password: '', country: 'IN' });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(new URLSearchParams(location.search).get('integrataError') || '');
+  // Sign in with Integrata: one Integrata account for every Integrata product.
+  const [integrata, setIntegrata] = useState(false);
+  useEffect(() => { api.get('/auth/integrata/info').then((r) => setIntegrata(!!r?.enabled)).catch(() => {}); }, []);
   const [note, setNote] = useState('');
   const [unverified, setUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,6 +78,10 @@ export default function Login({ onDone }) {
           </>
         ) : (
           <>
+            {mode === 'signin' && integrata && <>
+              <a className="btn btn-primary integrata-btn" href="/api/auth/integrata/start">Sign in with Integrata</a>
+              <div className="or-line small muted center">or with your Quayly password</div>
+            </>}
             <p className="muted">{mode === 'signup' ? 'Create your company account. Free 14-day trial, no card needed.' : mode === 'forgot' ? "Enter your email and we'll send you a link to set a new password." : 'Sign in to continue.'}</p>
             {mode === 'signup' && <>
               <Field label="Company name"><Input value={f.company} onChange={set('company')} required /></Field>

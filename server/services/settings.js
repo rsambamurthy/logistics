@@ -33,6 +33,8 @@ export const DEFAULTS = {
   },
   onboarding: { dismissed: false },
   security: { require_mfa: false }, // Administration > Sign-in: everyone must use two-factor authentication
+  // Administration > Sign-in > Sign in with Integrata: passwords for everyone, admins only or nobody (services/integrata.js)
+  integrata: { password_login: 'everyone', org_name: null, linked_at: null, linked_by: null },
   tracking: {
     provider: 'searates',
     key_enc: null,

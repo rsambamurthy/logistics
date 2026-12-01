@@ -38,29 +38,30 @@ function settingsGroups(user) {
 }
 
 /** A sidebar count (e.g. unmatched mail), refreshed every minute and on each page change. */
-function useCount(url, enabled, pathname) {
-  const [n, setN] = useState(0);
+function useCountInfo(url, enabled, pathname) {
+  const [info, setInfo] = useState({ n: 0 });
   useEffect(() => {
     if (!enabled) return undefined;
-    const get = () => document.visibilityState === 'visible' && api.get(url).then((r) => setN(r.n)).catch(() => {});
+    const get = () => document.visibilityState === 'visible' && api.get(url).then(setInfo).catch(() => {});
     get();
     const t = setInterval(get, 60000);
     return () => clearInterval(t);
   }, [url, enabled, pathname]);
-  return n;
+  return info;
 }
-const useUnmatched = (enabled, pathname) => useCount('/inbox/count', enabled, pathname);
+const useUnmatched = (enabled, pathname) => useCountInfo('/inbox/count', enabled, pathname).n;
 
 function Shell({ user, tenant, access, onLogout }) {
   const perms = user.perms || [];
   const can = (p) => perms.includes(p);
   const { pathname } = useLocation();
   const unmatched = useUnmatched(can('inbox.view'), pathname);
-  const expected = useCount('/shipment-projections/count', can('rfqs.view'), pathname);
+  // shown once the workspace can receive purchase orders (Administration → Integrations) or has received one
+  const expected = useCountInfo('/shipment-projections/count', can('rfqs.view'), pathname);
   const single = [
     { to: '/', label: 'RFQs', icon: 'rfqs', end: true, show: can('rfqs.view') },
     { to: '/rfqs/new', label: 'New RFQ', icon: 'plus', end: true, show: can('rfqs.edit') },
-    { to: '/expected-shipments', label: 'Expected shipments', icon: 'orders', show: can('rfqs.view'), count: expected, countLabel: 'purchase orders without an RFQ' },
+    { to: '/expected-shipments', label: 'Expected shipments', icon: 'orders', show: can('rfqs.view') && !!expected.inUse, count: expected.n, countLabel: 'purchase orders without an RFQ' },
     { to: '/jobs', label: 'Jobs', icon: 'jobs', show: can('jobs.view') },
     { to: '/consols', label: 'Consolidation', icon: 'consol', show: can('jobs.view') && can('data.all') },
     { to: '/inbox', label: 'Unmatched mail', icon: 'mail', show: can('inbox.view'), count: unmatched, countLabel: 'emails waiting' },

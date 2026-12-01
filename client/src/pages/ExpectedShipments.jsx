@@ -13,7 +13,7 @@ const qty = (l) => (l.quantity !== null && l.quantity !== undefined ? `${l.quant
 const origin = (s) => [s?.city, s?.country].filter(Boolean).join(', ');
 
 /**
- * Expected shipments: purchase orders your customers' buyers have issued to their suppliers (sent by their VendorGate, or
+ * Expected shipments ("Get freight rates" starts a freight RFQ to partner agents — not the buyer's goods RFQ): purchase orders your customers' buyers have issued to their suppliers (sent by their VendorGate, or
  * posted to the API). Make an RFQ from one as soon as it arrives, before the supplier's goods are ready.
  */
 export default function ExpectedShipments() {
@@ -43,7 +43,7 @@ export default function ExpectedShipments() {
               { label: 'Status', render: (p) => <Badge color={COLOR[p.status]}>{p.status}</Badge> },
               { label: '', render: (p) => (p.rfq_id
                 ? <Button small variant="ghost" onClick={(e) => { e.stopPropagation(); nav(`/rfqs/${p.rfq_id}`); }}>{p.rfq_ref}</Button>
-                : can('rfqs.edit') && p.status !== 'cancelled' && <Button small busy={busy === `r${p.id}`} onClick={(e) => { e.stopPropagation(); makeRfq(p); }}>Make RFQ</Button>) },
+                : can('rfqs.edit') && p.status !== 'cancelled' && <Button small busy={busy === `r${p.id}`} onClick={(e) => { e.stopPropagation(); makeRfq(p); }}>Get freight rates</Button>) },
             ]} />
             <Pager page={page} pageSize={50} total={list.data.total} onPage={setPage} />
           </>
@@ -62,7 +62,7 @@ function Detail({ p, onClose, onRfq, onStatus, canEdit, busy }) {
       {p.status === 'cancelled'
         ? <Button variant="ghost" busy={busy === `s${p.id}`} onClick={() => onStatus('expected')}>Expect it again</Button>
         : !p.rfq_id && <Button variant="ghost" busy={busy === `s${p.id}`} onClick={() => onStatus('cancelled')}>We won't handle this</Button>}
-      {!p.rfq_id && p.status !== 'cancelled' && <Button busy={busy === `r${p.id}`} onClick={onRfq}>Make RFQ</Button>}
+      {!p.rfq_id && p.status !== 'cancelled' && <Button busy={busy === `r${p.id}`} onClick={onRfq}>Get freight rates</Button>}
     </>
   ) : null;
   return (

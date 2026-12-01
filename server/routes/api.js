@@ -44,7 +44,7 @@ import { log } from '../lib/log.js';
 import { appUrl } from '../services/systemMail.js';
 import { validate, z } from '@integrata/server-kit';
 import { ProjectionList, ProjectionStatus, KeyBody, LinkBody, LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
-import { listProjections, expectedCount, getProjection, rfqFromProjection, setStatus as setProjectionStatus } from '../services/projections.js';
+import { listProjections, expectedCount, expectedInUse, getProjection, rfqFromProjection, setStatus as setProjectionStatus } from '../services/projections.js';
 import { listKeys, createKey, revokeKey, listLinks, createLink, updateLink, newLinkSecret, deleteLink } from '../services/apiAccess.js';
 import { securityView, startSetup, enable as enableMfa, disable as disableMfa, resetFor as resetMfa, saveSecurity } from '../services/mfa.js';
 
@@ -177,7 +177,10 @@ r.get('/shipment-projections', h(async (req, res) => {
   const { status, page } = validate(ProjectionList, req.query);
   res.json(await listProjections({ status, page, pageSize: 50 }));
 }));
-r.get('/shipment-projections/count', h(async (req, res) => res.json({ n: await expectedCount() })));
+r.get('/shipment-projections/count', h(async (req, res) => {
+  const inUse = await expectedInUse(req.tenant.id);
+  res.json({ n: inUse ? await expectedCount() : 0, inUse });
+}));
 r.get('/shipment-projections/:id', h(async (req, res) => res.json(await getProjection(id(req)))));
 r.post('/shipment-projections/:id/rfq', h(async (req, res) => res.json(await rfqFromProjection(id(req), req.user.id))));
 r.post('/shipment-projections/:id/status', h(async (req, res) => res.json(await setProjectionStatus(id(req), validate(ProjectionStatus, req.body).status))));

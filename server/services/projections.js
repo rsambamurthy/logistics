@@ -3,7 +3,7 @@
 // shipment.created / cancelled) or through POST /api/v1/shipment-projections — both go through upsertFromOrder().
 // Event data is checked with the shared contracts in @integrata/api-kit (the same schemas VendorGate builds with).
 import { PurchaseOrderData, ShipmentData, PurchaseOrderAcceptedData } from '@integrata/api-kit';
-import { q, one } from '../db.js';
+import { q, one, pone } from '../db.js';
 import { createRfq } from './rfq.js';
 import { log } from '../lib/log.js';
 
@@ -111,6 +111,16 @@ export async function getProjection(id) {
 }
 
 export const expectedCount = async () => (await one("SELECT count(*)::int AS n FROM shipment_projections WHERE status IN ('expected','ready') AND rfq_id IS NULL")).n;
+
+/**
+ * Expected shipments is in use once the workspace can receive purchase orders (a customer connected on VendorGate or an
+ * API key) or has received one. Until then the menu is hidden: most agents work from RFQs and email only.
+ */
+export async function expectedInUse(tenantId) {
+  const linked = await pone(`SELECT EXISTS (SELECT 1 FROM inbound_links WHERE tenant_id=$1)
+    OR EXISTS (SELECT 1 FROM api_keys WHERE tenant_id=$1 AND revoked_at IS NULL) AS yes`, [tenantId]);
+  return linked.yes || !!(await one('SELECT 1 AS x FROM shipment_projections LIMIT 1'));
+}
 
 /** Make a draft RFQ from a projection: origin from the supplier, destination from the ship-to, cargo from the lines. */
 export async function rfqFromProjection(id, userId) {

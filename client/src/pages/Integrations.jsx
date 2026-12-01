@@ -22,7 +22,7 @@ export default function Integrations() {
     <div>
       <PageHeader title="Integrations" sub="Connect customers' systems: purchase orders arrive here as soon as they are issued." />
       <Card title="Customers on VendorGate" actions={<Button onClick={() => setNewLink({ name: '', customer_id: '' })}>+ Connect a customer</Button>}>
-        <p className="small muted">When a customer's buyer issues a purchase order in VendorGate, it can reach you straight away as an expected shipment — before the supplier's goods are ready. Connect the customer here, then give them the address and secret: they add it under Administration → Integrations → Webhooks in their VendorGate and choose “Purchase order issued” (and, if they like, revised and shipment notices).</p>
+        <p className="small muted">When a customer's buyer issues a purchase order in VendorGate, it can reach you straight away under <b>Expected shipments</b> (that menu appears once a customer is connected or an API key exists) — before the supplier's goods are ready. Connect the customer here, then give them the address and secret: they add it under Administration → Integrations → Webhooks in their VendorGate and choose “Purchase order issued” (and, if they like, revised and shipment notices).</p>
         <Table rows={links} empty="No customers connected yet." columns={[
           { label: 'Name', render: (l) => <>{l.name}<div className="small muted">{customers.find((c) => c.id === l.customer_id)?.company || 'No customer chosen'}</div></> },
           { label: 'Address', render: (l) => <span className="mono small break">{address(l)}</span> },

@@ -46,7 +46,11 @@ test('VendorGate link, expected shipments and the public API', { skip: !ok && 'n
   const base = `http://127.0.0.1:${srv.address().port}/api/v1`;
   t.after(async () => { srv.close(); await pool.end(); });
 
+  // Expected shipments is hidden until the workspace can receive purchase orders
+  const { expectedInUse } = await import('../services/projections.js');
+  assert.equal(await runAsTenant(tenant, () => expectedInUse(tenant.id)), false);
   const link = await createLink(tenant.id, { name: 'Acme — VendorGate' }, 'Anita');
+  assert.equal(await runAsTenant(tenant, () => expectedInUse(tenant.id)), true);
   const send = async (event, data, { secret = link.secret, delivery } = {}) => {
     const env = envelope({ event, product: 'vendorgate', tenant: 'acme', data });
     const body = JSON.stringify(env);

@@ -49,16 +49,25 @@ export default function ExpectedShipments() {
           </>
         )}
       </Card>
-      {open && <Detail p={open} onClose={() => setOpen(null)} onRfq={() => makeRfq(open)} canEdit={can('rfqs.edit')} busy={busy === `r${open.id}`} />}
+      {open && <Detail p={open} onClose={() => setOpen(null)} onRfq={() => makeRfq(open)} canEdit={can('rfqs.edit')} busy={busy}
+        onStatus={(st) => run(`s${open.id}`, async () => { await api.post(`/shipment-projections/${open.id}/status`, { status: st }); setOpen(null); list.reload(); },
+          st === 'cancelled' ? `${open.po_number} marked as not handled` : `${open.po_number} is expected again`)} />}
     </div>
   );
 }
 
-function Detail({ p, onClose, onRfq, canEdit, busy }) {
+function Detail({ p, onClose, onRfq, onStatus, canEdit, busy }) {
+  const footer = canEdit ? (
+    <>
+      {p.status === 'cancelled'
+        ? <Button variant="ghost" busy={busy === `s${p.id}`} onClick={() => onStatus('expected')}>Expect it again</Button>
+        : !p.rfq_id && <Button variant="ghost" busy={busy === `s${p.id}`} onClick={() => onStatus('cancelled')}>We won't handle this</Button>}
+      {!p.rfq_id && p.status !== 'cancelled' && <Button busy={busy === `r${p.id}`} onClick={onRfq}>Make RFQ</Button>}
+    </>
+  ) : null;
   return (
-    <Modal wide title={`Purchase order ${p.po_number}${p.revision ? ` (rev ${p.revision})` : ''}`} onClose={onClose}
-      footer={!p.rfq_id && canEdit && p.status !== 'cancelled' ? <Button busy={busy} onClick={onRfq}>Make RFQ</Button> : null}>
-      <div className="grid-3 small">
+    <Modal wide title={`Purchase order ${p.po_number}${p.revision ? ` (rev ${p.revision})` : ''}`} onClose={onClose} footer={footer}>
+      <div className="grid cols-3 small">
         <div><div className="muted">Customer</div>{p.customer_name || '—'}<div className="muted">{p.buyer?.entity?.name}{p.buyer?.name ? ` · ${p.buyer.name}` : ''}</div></div>
         <div><div className="muted">Supplier</div>{p.supplier?.name || p.supplier?.code}<div className="muted">{origin(p.supplier)}</div></div>
         <div><div className="muted">Incoterm · value</div>{p.incoterm || '—'}{p.total ? ` · ${p.total.currency} ${p.total.amount}` : ''}<div className="muted">Need by {p.need_by ? fmtDate(p.need_by) : '—'}{p.ship_to ? ` · to ${p.ship_to.name}` : ''}</div></div>

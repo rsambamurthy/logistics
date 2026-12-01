@@ -12,7 +12,7 @@ import { createRfqFromEmail, rereadRfqEnquiry } from '../services/intake.js';
 import { listCards, getCard, saveCard, copyCard, deleteCard, applyRateCards, templateWorkbook, importRateCards, expiringCount, rememberQuote, saveCards } from '../services/rateCards.js';
 import { attachmentBlocks, blocksForRaw } from '../services/extract.js';
 import { parseEnquiry, readRateSheet } from '../services/ai.js';
-import { previewCustomerQuote, saveCustomerQuote, renderPdf, emailCustomerQuote, followUpQuote, markLost, LOST_REASONS, decideApproval, acceptQuote, rfqFamily, approvalFor, withApprovalRights, approvableRoles } from '../services/customerQuote.js';
+import { previewCustomerQuote, saveCustomerQuote, renderPdf, emailCustomerQuote, followUpQuote, markLost, LOST_REASONS, decideApproval, rfqFamily, approvalFor, withApprovalRights, approvableRoles } from '../services/customerQuote.js';
 import { roleExists } from '../services/roles.js';
 import { suggestAgents } from '../services/agentRank.js';
 import { assessJob, warnCustomer, jobsAtRisk } from '../services/delay.js';
@@ -27,7 +27,9 @@ import { requestPasswordReset, resetPassword, verifyEmail, resendVerification, p
 import { rateLimit, failureLimit } from '../lib/rateLimit.js';
 import { auditMiddleware, listAudit } from '../services/audit.js';
 import { onboardingStatus } from '../services/onboarding.js';
-import { createJobFromQuote, listJobs, loadJob, updateJob, setMilestone, sendBookingRequest, sendAllBookingRequests, updateBooking, readBookingEmail, sendCustomerConfirmation, addCost, deleteCost, addFiles, getFile, deleteFile, upcomingCutoffs, jobCounts } from '../services/jobs.js';
+import { setReplyTarget, linkDeliveries, resendDelivery } from '../services/linkOut.js';
+import { sendTransportDocument, sendFreightInvoice, maybeSendFreightInvoice } from '../services/freight.js';
+import { createJobFromQuote, acceptQuoteAndOpenJob, listJobs, loadJob, updateJob, setMilestone, sendBookingRequest, sendAllBookingRequests, updateBooking, readBookingEmail, sendCustomerConfirmation, addCost, deleteCost, addFiles, getFile, deleteFile, upcomingCutoffs, jobCounts } from '../services/jobs.js';
 import { runDocCheck, getDocCheck } from '../services/documents.js';
 import { rfqPlanning, laneForecasts, rateCardRenewals, askForNewRates, paymentRisks, customerPaymentRisk, receivables, defaultDueDate } from '../services/insights.js';
 import { replyInsights } from '../services/replyForecast.js';
@@ -193,6 +195,11 @@ r.post('/integrations/links', h(async (req, res) => res.status(201).json(await c
 r.patch('/integrations/links/:id', h(async (req, res) => res.json(await updateLink(req.tenant.id, id(req), validate(LinkBody.partial().extend({ active: z.boolean().optional() }), req.body)))));
 r.post('/integrations/links/:id/secret', h(async (req, res) => res.json(await newLinkSecret(req.tenant.id, id(req)))));
 r.delete('/integrations/links/:id', h(async (req, res) => { await deleteLink(req.tenant.id, id(req)); res.json({ ok: true }); }));
+// replies to the buyer's VendorGate: its inbound address and secret, and the delivery log
+const ReplyBody = z.object({ url: z.string().trim().max(500).url().or(z.literal('')), secret: z.string().trim().max(200).optional() });
+r.put('/integrations/links/:id/reply', h(async (req, res) => res.json(await setReplyTarget(req.tenant.id, id(req), validate(ReplyBody, req.body)))));
+r.get('/integrations/links/:id/deliveries', h(async (req, res) => res.json(await linkDeliveries(req.tenant.id, id(req)))));
+r.post('/integrations/deliveries/:id/resend', h(async (req, res) => res.json(await resendDelivery(req.tenant.id, id(req)))));
 
 // ---------- settings ----------
 r.get('/settings', h(async (req, res) => res.json(await getAllPublic())));
@@ -514,8 +521,7 @@ r.get('/audit', h(async (req, res) => {
 }));
 r.post('/customer-quotes/:id/accept', h(async (req, res) => {
   const option = Number(req.body.option) || 0;
-  const results = await acceptQuote(id(req), { option, sendRegrets: req.body.sendRegrets !== false, note: req.body.note, award: req.body.award !== false });
-  const job = await createJobFromQuote(id(req), option, req.user);
+  const { results, job } = await acceptQuoteAndOpenJob(id(req), { option, sendRegrets: req.body.sendRegrets !== false, note: req.body.note, award: req.body.award !== false }, req.user);
   res.json({ ok: true, results, job });
 }));
 r.post('/customer-quotes/:id/job', h(async (req, res) => res.json({ job: await createJobFromQuote(id(req), req.body.option, req.user) })));
@@ -574,8 +580,12 @@ r.get('/consols/:id/manifest.pdf', h(async (req, res) => {
 }));
 r.put('/jobs/:id', h(async (req, res) => {
   if (req.body.invoice_date && 'due_date' in req.body && !req.body.due_date) req.body.due_date = await defaultDueDate(id(req), req.body.invoice_date);
-  res.json(await updateJob(id(req), req.body));
+  await updateJob(id(req), req.body);
+  await maybeSendFreightInvoice(id(req)); // a job for a buyer on VendorGate: the recorded invoice goes there once complete
+  res.json(await loadJob(id(req)));
 }));
+r.post('/jobs/:id/vendorgate/transport-document', h(async (req, res) => res.json(await sendTransportDocument(id(req)))));
+r.post('/jobs/:id/vendorgate/invoice', h(async (req, res) => res.json(await sendFreightInvoice(id(req), { force: !!req.body.again }))));
 r.get('/jobs/:id/doc-check', h(async (req, res) => res.json(await getDocCheck(id(req)))));
 r.post('/jobs/:id/doc-check', h(async (req, res) => res.json(await runDocCheck(id(req)))));
 r.get('/receivables', h(async (req, res) => res.json(await receivables())));
@@ -592,7 +602,11 @@ r.post('/jobs/:id/send-bookings', h(async (req, res) => res.json(await sendAllBo
 r.post('/jobs/:id/notify-customer', h(async (req, res) => res.json(await sendCustomerConfirmation(id(req), req.body, req.user))));
 r.post('/jobs/:id/costs', h(async (req, res) => res.json(await addCost(id(req), req.body))));
 r.delete('/job-costs/:id', h(async (req, res) => res.json(await deleteCost(id(req)))));
-r.post('/jobs/:id/files', upload.array('files'), h(async (req, res) => res.json(await addFiles(id(req), req.files, req.body.kind, req.user))));
+r.post('/jobs/:id/files', upload.array('files'), h(async (req, res) => {
+  await addFiles(id(req), req.files, req.body.kind, req.user);
+  if (req.body.kind === 'freight_invoice') await maybeSendFreightInvoice(id(req));
+  res.json(await loadJob(id(req)));
+}));
 r.get('/job-files/:id', h(async (req, res) => {
   const f = await getFile(id(req));
   if (!f) return res.status(404).end();

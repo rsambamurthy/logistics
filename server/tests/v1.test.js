@@ -103,6 +103,8 @@ test('VendorGate link, expected shipments and the public API', { skip: !ok && 'n
   assert.equal(rfq.incoterm, 'FOB');
   assert.equal(rfq.pickup_place, 'Ningbo, CN');
   assert.equal(rfq.delivery_place, 'Chennai Plant');
+  assert.equal(rfq.mode, 'FCL'); // a real mode, and the legs a FOB buyer pays for
+  assert.deepEqual(rfq.legs, ['freight', 'destination_charges', 'import_customs', 'delivery']);
   await assert.rejects(runAsTenant(tenant, () => rfqFromProjection(p.id, user.id)), /already made/);
 
   // the agent can set an order aside and bring it back

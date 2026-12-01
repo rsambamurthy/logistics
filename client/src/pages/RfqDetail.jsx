@@ -5,7 +5,7 @@ import OwnerPicker from '../components/OwnerPicker.jsx';
 import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { ReplyForecast, ReadyBanner, SmartCombo, RfqPlanning } from '../components/planning.jsx';
-import { ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES } from '../components/ui.jsx';
+import { Alert, ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES } from '../components/ui.jsx';
 import { ShipmentForm, AgentPicker, QuoteEditor, routeOf, cargoOf, applyEnquiry } from '../components/rfq.jsx';
 import CustomerQuoteTab from '../components/CustomerQuoteTab.jsx';
 import ActivityList from '../components/ActivityList.jsx';
@@ -56,6 +56,7 @@ export default function RfqDetail() {
         title={<>{rfq.ref} <Badge>{rfq.status}</Badge></>}
         sub={<>{rfq.requester_name ? <><b>{rfq.requester_name}</b> <Badge color={rfq.requester_role === 'agent' ? 'blue' : 'purple'}>{rfq.requester_role === 'agent' ? 'partner agent' : 'customer'}</Badge>{rfq.requester_ref ? ` ref ${rfq.requester_ref}` : ''}</> : 'No requester'} · {rfq.mode} · {routeOf(rfq)} · {cargoOf(rfq) || ''}</>}
       />
+      {rfq.enquiry && <VendorGateEnquiry enquiry={rfq.enquiry} />}
       <Tabs
         active={tab}
         onChange={setTab}
@@ -440,4 +441,16 @@ function AskAgent({ col }) {
   const [sent, setSent] = useState(false);
   if (sent) return <div className="ok">Asked</div>;
   return <button type="button" className="link" disabled={busy === 'ask'} onClick={() => run('ask', async () => { await api.post(`/invites/${col.invite.id}/counter`, { message: col.ask_message }); setSent(true); }, 'Question sent to the agent')}>Ask the agent</button>;
+}
+
+/** An RFQ from a buyer's freight enquiry in VendorGate: the quotation goes back there when it is sent (services/freight.js). */
+function VendorGateEnquiry({ enquiry: e }) {
+  const pos = (e.purchaseOrders || []).map((p) => p.poNumber).join(', ');
+  if (e.status === 'CANCELLED') return <Alert kind="warning">The buyer cancelled freight enquiry {e.number} in VendorGate{e.cancelReason ? `: ${e.cancelReason}` : ''}. Let the agents you asked know.</Alert>;
+  return (
+    <Alert kind="info">
+      Freight enquiry <b>{e.number}</b> from the customer's VendorGate{pos ? <> for purchase order <b>{pos}</b></> : ''}{e.requestedBy?.name ? `, asked by ${e.requestedBy.name}` : ''}{e.quoteBy ? ` · quotation wanted by ${fmtDateTime(e.quoteBy)}` : ''}.
+      When you send the customer quote it goes into their VendorGate, where they accept it — the job then opens here.
+    </Alert>
+  );
 }

@@ -254,7 +254,16 @@ export async function emailCustomerQuote(quoteId, opts = {}) {
   if (quote.approval_status === 'pending') throw err('This quote is waiting for approval of its margin.');
   if (quote.approval_status === 'rejected') throw err('This quote was not approved. Create a revised quote.');
   const pdf = await renderPdf(quoteId);
-  const rfq = await sendToRequester(quote, customerQuoteEmail, { ...opts, attachments: [{ filename: `${quote.ref}.pdf`, content: pdf }], kind: 'customer_quote' });
+  // An RFQ from a buyer's VendorGate enquiry: the quotation goes back over the link (and by email when there is an address).
+  const { sendQuotationOverLink } = await import('./freight.js');
+  const viaLink = await sendQuotationOverLink(quote, pdf);
+  let rfq;
+  try {
+    rfq = await sendToRequester(quote, customerQuoteEmail, { ...opts, attachments: [{ filename: `${quote.ref}.pdf`, content: pdf }], kind: 'customer_quote' });
+  } catch (e) {
+    if (!viaLink || !/email missing|No mailbox/i.test(e.message)) throw e;
+    rfq = await one('SELECT id FROM rfqs WHERE id=$1', [quote.rfq_id]);
+  }
   await q("UPDATE customer_quotes SET status='sent', sent_at=now() WHERE id=$1", [quoteId]);
   // a sent revision replaces the earlier open versions
   await q("UPDATE customer_quotes SET status='superseded' WHERE rfq_id=$1 AND id<>$2 AND status IN ('draft','sent','expired')", [quote.rfq_id, quoteId]);

@@ -11,6 +11,27 @@ export const LEGS = [
   { code: 'delivery', name: 'Destination trucking / delivery' },
 ];
 export const LEG_CODES = LEGS.map((l) => l.code);
+
+/**
+ * The legs the buyer pays for under an Incoterm (the first three letters count): what an RFQ for that buyer prices.
+ * Unknown or missing terms price the main freight only; the agent can change the legs on the draft.
+ */
+const BUYER_LEGS = {
+  EXW: LEG_CODES,
+  FCA: ['origin_charges', 'freight', 'destination_charges', 'import_customs', 'delivery'],
+  FAS: ['origin_charges', 'freight', 'destination_charges', 'import_customs', 'delivery'],
+  FOB: ['freight', 'destination_charges', 'import_customs', 'delivery'],
+  CFR: ['destination_charges', 'import_customs', 'delivery'],
+  CIF: ['destination_charges', 'import_customs', 'delivery'],
+  CPT: ['destination_charges', 'import_customs', 'delivery'],
+  CIP: ['destination_charges', 'import_customs', 'delivery'],
+  DAP: ['import_customs'],
+  DPU: ['import_customs'],
+};
+export function legsForIncoterm(incoterm) {
+  const legs = BUYER_LEGS[String(incoterm || '').trim().slice(0, 3).toUpperCase()];
+  return legs?.length ? [...legs] : ['freight'];
+}
 export const legName = (code) => LEGS.find((l) => l.code === code)?.name || code;
 
 export const BASES = [

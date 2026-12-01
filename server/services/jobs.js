@@ -53,8 +53,20 @@ export async function createJobFromQuote(customerQuoteId, option, user) {
     }
     return j;
   });
+  // a job for a buyer on VendorGate keeps the link, so the BL / AWB and the invoice can go back
+  const { enquiryOf } = await import('./freight.js');
+  const e = await enquiryOf(cq.rfq_id);
+  if (e?.link_id) await q('UPDATE jobs SET link_id=$2, enquiry_id=$3, purchase_orders=$4 WHERE id=$1', [job.id, e.link_id, e.enquiry_id, JSON.stringify(e.enquiry?.purchaseOrders || [])]);
   await audit(user || null, 'Opened job', { entity: 'job', entityId: job.id, rfqId: rfq.id, summary: `${job.ref} from ${cq.ref}`, jobId: job.id });
   return job;
+}
+
+/** The customer accepted a quotation option: award its agents and open the job (the screen and VendorGate both use this). */
+export async function acceptQuoteAndOpenJob(quoteId, { option = 0, sendRegrets = true, note, award = true } = {}, user) {
+  const { acceptQuote } = await import('./customerQuote.js');
+  const results = await acceptQuote(quoteId, { option, sendRegrets, note, award });
+  const job = await createJobFromQuote(quoteId, option, user);
+  return { results, job };
 }
 
 export async function listJobs({ status, search } = {}) {
@@ -96,7 +108,16 @@ export async function loadJob(id) {
   ]);
   const fx = await getFx();
   const consol = job.consol_id ? await one('SELECT id, ref, status, mawb, mode FROM consols WHERE id=$1', [job.consol_id]) : null;
-  return { job, rfq, consol, bookings, costs, files, emails, docs: await documentsState(job, rfq, files), tracking: await trackingState(id), profit: jobProfit(costs, fx), profit_quote_currency: job.sell_currency ? jobProfit(costs, fx, job.sell_currency) : null };
+  return { job, rfq, consol, bookings, costs, files, emails, docs: await documentsState(job, rfq, files), tracking: await trackingState(id), profit: jobProfit(costs, fx), profit_quote_currency: job.sell_currency ? jobProfit(costs, fx, job.sell_currency) : null, vendorgate: await vendorgateState(job) };
+}
+
+/** For a job from a buyer on VendorGate: where its link stands and what has been sent back. */
+async function vendorgateState(job) {
+  if (!job.link_id) return null;
+  const { pone } = await import('../db.js');
+  const { invoiceGaps } = await import('./freight.js');
+  const link = await pone('SELECT name, active, reply_url IS NOT NULL AS reply_ready FROM inbound_links WHERE id=$1', [job.link_id]);
+  return { linkName: link?.name || null, replyReady: !!(link?.active && link.reply_ready), purchaseOrders: job.purchase_orders || [], sent: job.link_sent || {}, invoiceGaps: await invoiceGaps(job) };
 }
 
 export async function updateJob(id, body) {

@@ -33,7 +33,7 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
 - Expected shipments (`shipment_projections`, `services/projections.js`): purchase orders from a buyer's VendorGate
   (signed events to `/api/v1/inbound/vendorgate/<token>`, set up under Administration → Integrations) or
   `POST /api/v1/shipment-projections`. Event data is checked with the kit's shared contracts (`PurchaseOrderData`,
-  `ShipmentData`) — never re-type that shape here. Screen `pages/ExpectedShipments.jsx` ("Make RFQ" → `rfqFromProjection`).
+  `ShipmentData`) — never re-type that shape here. Screen `pages/ExpectedShipments.jsx` ("Get freight rates" → `rfqFromProjection`; on screens it is never "Make RFQ", so it isn't confused with the buyer's goods RFQ in VendorGate).
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

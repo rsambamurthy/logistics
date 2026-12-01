@@ -37,5 +37,5 @@ export const MailboxBody = z.object({
 
 export const ProjectionList = z.object({ status: z.enum(['expected', 'ready', 'shipped', 'cancelled']).optional(), page: z.coerce.number().int().min(1).default(1) });
 export const ProjectionStatus = z.object({ status: z.enum(['expected', 'ready', 'shipped', 'cancelled']) });
-export const KeyBody = z.object({ name: text(80).min(2, 'Give the key a name') });
+export const KeyBody = z.object({ name: text(80).min(2, 'Give the key a name'), customer_id: z.coerce.number().int().positive().nullable().optional() });
 export const LinkBody = z.object({ name: text(120).min(2, 'Give the link a name'), customer_id: z.union([z.coerce.number().int().positive(), z.null()]).optional() });

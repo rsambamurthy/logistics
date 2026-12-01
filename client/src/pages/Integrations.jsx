@@ -13,6 +13,7 @@ export default function Integrations() {
   const [shown, setShown] = useState(null); // { title, rows: [[label, value]] } shown once
   const [newLink, setNewLink] = useState(null);
   const [keyName, setKeyName] = useState('');
+  const [keyCustomer, setKeyCustomer] = useState('');
   const [reply, setReply] = useState(null); // { link, url, secret }
   if (!data.data) return <Loading />;
   const { keys, links, base } = data.data;
@@ -43,12 +44,14 @@ export default function Integrations() {
 
       <Card title="API keys">
         <p className="small muted">For customers' ERPs or middleware that call Quayly's public API (send <span className="mono">Authorization: Bearer qy_…</span>). Description: <a href={`${base}/openapi.json`} target="_blank" rel="noreferrer">{base}/openapi.json</a></p>
-        <form className="row gap-sm" onSubmit={(e) => { e.preventDefault(); run('k', async () => { const r = await api.post('/integrations/api-keys', { name: keyName }); setKeyName(''); setShown({ title: `API key “${r.name}”`, rows: [['Key', r.key]] }); data.reload(); }); }}>
+        <p className="small muted">A key <b>for a customer</b> lets a buyer who isn't on VendorGate send freight enquiries, read your quotations, accept one, and follow its bookings and your invoices — it sees that customer's data only. A key without a customer is for your own systems.</p>
+        <form className="row gap-sm" onSubmit={(e) => { e.preventDefault(); run('k', async () => { const r = await api.post('/integrations/api-keys', { name: keyName, customer_id: keyCustomer ? Number(keyCustomer) : null }); setKeyName(''); setKeyCustomer(''); setShown({ title: `API key “${r.name}”`, rows: [['Key', r.key]] }); data.reload(); }); }}>
           <Input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Name, e.g. Acme SAP middleware" aria-label="Key name" />
+          <Select value={keyCustomer} onChange={(e) => setKeyCustomer(e.target.value)} placeholder="Our own systems (all data)" aria-label="For customer" options={customers.map((c) => ({ value: String(c.id), label: `For ${c.company}` }))} />
           <Button type="submit" busy={busy === 'k'} disabled={keyName.trim().length < 2}>Create key</Button>
         </form>
         <Table rows={keys} empty="No API keys yet." columns={[
-          { label: 'Name', render: (k) => k.name }, { label: 'Key', render: (k) => <span className="mono small">{k.prefix}…</span> },
+          { label: 'Name', render: (k) => <>{k.name}<div className="small muted">{k.customer_id ? `For ${customers.find((c) => c.id === k.customer_id)?.company || 'a customer'}` : 'Our own systems'}</div></> }, { label: 'Key', render: (k) => <span className="mono small">{k.prefix}…</span> },
           { label: 'Created', render: (k) => fmtDateTime(k.created_at) }, { label: 'Last used', render: (k) => (k.last_used_at ? fmtDateTime(k.last_used_at) : 'Never') },
           { label: '', render: (k) => (k.revoked_at ? <Badge color="gray">revoked</Badge> : <Button small variant="ghost" busy={busy === `r${k.id}`} onClick={() => run(`r${k.id}`, async () => { await api.del(`/integrations/api-keys/${k.id}`); data.reload(); }, 'Key revoked')}>Revoke</Button>) },
         ]} />

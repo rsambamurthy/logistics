@@ -83,11 +83,11 @@ export async function applyEvent(link, env, deliveryId) {
       return { result: cancelled ? 'readiness withdrawn' : 'marked ready', id: p.id };
     }
     case 'freight_enquiry.requested':
-      return (await import('./freight.js')).rfqFromEnquiry(link, ctx.buyerRef, env.data.freightEnquiry);
+      return import('./freight.js').then((f) => f.rfqFromEnquiry(f.originOfLink(link), ctx.buyerRef, env.data.freightEnquiry));
     case 'freight_enquiry.cancelled':
-      return (await import('./freight.js')).cancelEnquiry(link, env.data.freightEnquiry);
+      return import('./freight.js').then((f) => f.cancelEnquiry(f.originOfLink(link), env.data.freightEnquiry));
     case 'freight_quotation.accepted':
-      return (await import('./freight.js')).acceptFromBuyer(link, env.data.freightQuotation);
+      return import('./freight.js').then((f) => f.acceptFromBuyer(f.originOfLink(link), env.data.freightQuotation));
     case 'webhook.tested':
       return { result: 'test received' };
     default:
@@ -109,8 +109,9 @@ export function apiView(p) {
   };
 }
 
-export async function listProjections({ status, since, page = 1, pageSize = 50 } = {}) {
+export async function listProjections({ status, since, page = 1, pageSize = 50, customerId = null } = {}) {
   const where = [], vals = [];
+  if (customerId) { vals.push(customerId); where.push(`p.customer_id=$${vals.length}`); }
   if (status) { vals.push(status); where.push(`p.status=$${vals.length}`); }
   if (since) { vals.push(since); where.push(`p.updated_at > $${vals.length}`); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';

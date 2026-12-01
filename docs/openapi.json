@@ -3,7 +3,7 @@
   "info": {
     "title": "Quayly public API",
     "version": "1.0.0",
-    "description": "For buyers, ERPs and middleware. Authenticate with a workspace API key (Administration → Integrations). Writes accept an Idempotency-Key header. A buyer on VendorGate can instead send signed events to the address shown under Administration → Integrations → VendorGate."
+    "description": "For buyers, ERPs and middleware. Authenticate with a workspace API key (Administration → Integrations); a key made for one customer sees only that customer. Writes accept an Idempotency-Key header. A buyer on VendorGate can instead send signed events to the address shown under Administration → Integrations → VendorGate."
   },
   "security": [
     {
@@ -395,6 +395,2887 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-enquiries": {
+      "post": {
+        "summary": "Ask for freight rates",
+        "description": "The agent prices it with its partner agents and sends a quotation. `id` is your own enquiry id: sending the same id again changes nothing. Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "number": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "purchaseOrders": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "poErpId": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "poNumber": {
+                          "type": "string",
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "poErpId",
+                        "poNumber"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "FCL",
+                      "LCL",
+                      "AIR"
+                    ],
+                    "nullable": true
+                  },
+                  "incoterms": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "nullable": true
+                  },
+                  "origin": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "port": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "nullable": true
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "nullable": true
+                      },
+                      "country": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "destination": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "port": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "nullable": true
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "nullable": true
+                      },
+                      "country": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "readyDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "deliverBy": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "quoteBy": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "cargo": {
+                    "type": "object",
+                    "properties": {
+                      "commodity": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "nullable": true
+                      },
+                      "hsCode": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "nullable": true
+                      },
+                      "packages": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "packageType": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "nullable": true
+                      },
+                      "grossWeightKg": {
+                        "type": "number",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "volumeCbm": {
+                        "type": "number",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "containers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "maxLength": 20
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 999
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "dangerousGoods": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "commodity",
+                      "packages",
+                      "grossWeightKg",
+                      "volumeCbm",
+                      "containers",
+                      "dangerousGoods"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "requestedBy": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "number",
+                  "purchaseOrders",
+                  "mode",
+                  "incoterms",
+                  "origin",
+                  "destination",
+                  "readyDate",
+                  "deliverBy",
+                  "quoteBy",
+                  "cargo",
+                  "notes",
+                  "requestedBy"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "QUOTED",
+                        "ACCEPTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "rfqRef": {
+                      "type": "string"
+                    },
+                    "purchaseOrders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "poErpId": {
+                            "type": "string"
+                          },
+                          "poNumber": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "poErpId",
+                          "poNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "quotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "enquiryId": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "number": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                          },
+                          "validUntil": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "nullable": true
+                          },
+                          "terms": {
+                            "type": "string",
+                            "maxLength": 4000,
+                            "nullable": true
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "index": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "FCL",
+                                    "LCL",
+                                    "AIR"
+                                  ],
+                                  "nullable": true
+                                },
+                                "transitDays": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "nullable": true
+                                },
+                                "sections": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "charges": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "description": {
+                                              "type": "string",
+                                              "maxLength": 300
+                                            },
+                                            "basis": {
+                                              "type": "string",
+                                              "maxLength": 40,
+                                              "nullable": true
+                                            },
+                                            "quantity": {
+                                              "type": "number",
+                                              "nullable": true
+                                            },
+                                            "rate": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false,
+                                              "nullable": true
+                                            },
+                                            "amount": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "description",
+                                            "basis",
+                                            "quantity",
+                                            "rate",
+                                            "amount"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 100
+                                      },
+                                      "subtotal": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "charges",
+                                      "subtotal"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 10
+                                },
+                                "tax": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true
+                                },
+                                "total": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "index",
+                                "label",
+                                "mode",
+                                "transitDays",
+                                "sections",
+                                "tax",
+                                "total"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 10
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SENT",
+                              "ACCEPTED",
+                              "EXPIRED",
+                              "SUPERSEDED",
+                              "NOT_CHOSEN"
+                            ]
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "hasDocument": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "enquiryId",
+                          "number",
+                          "currency",
+                          "validUntil",
+                          "terms",
+                          "options",
+                          "status",
+                          "sentAt",
+                          "hasDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "rfqRef",
+                    "purchaseOrders",
+                    "createdAt",
+                    "quotations",
+                    "job"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Received"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "Your freight enquiries, newest first",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REQUESTED",
+                "QUOTED",
+                "ACCEPTED",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "QUOTED",
+                              "ACCEPTED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "rfqRef": {
+                            "type": "string"
+                          },
+                          "purchaseOrders": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "poErpId": {
+                                  "type": "string"
+                                },
+                                "poNumber": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "poErpId",
+                                "poNumber"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "quotations": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "enquiryId": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "number": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "currency": {
+                                  "type": "string",
+                                  "minLength": 3,
+                                  "maxLength": 3
+                                },
+                                "validUntil": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                  "nullable": true
+                                },
+                                "terms": {
+                                  "type": "string",
+                                  "maxLength": 4000,
+                                  "nullable": true
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "index": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "FCL",
+                                          "LCL",
+                                          "AIR"
+                                        ],
+                                        "nullable": true
+                                      },
+                                      "transitDays": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "nullable": true
+                                      },
+                                      "sections": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string",
+                                              "maxLength": 100
+                                            },
+                                            "charges": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "description": {
+                                                    "type": "string",
+                                                    "maxLength": 300
+                                                  },
+                                                  "basis": {
+                                                    "type": "string",
+                                                    "maxLength": 40,
+                                                    "nullable": true
+                                                  },
+                                                  "quantity": {
+                                                    "type": "number",
+                                                    "nullable": true
+                                                  },
+                                                  "rate": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "minLength": 3,
+                                                        "maxLength": 3
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ],
+                                                    "additionalProperties": false,
+                                                    "nullable": true
+                                                  },
+                                                  "amount": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "minLength": 3,
+                                                        "maxLength": 3
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "required": [
+                                                  "description",
+                                                  "basis",
+                                                  "quantity",
+                                                  "rate",
+                                                  "amount"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "maxItems": 100
+                                            },
+                                            "subtotal": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "name",
+                                            "charges",
+                                            "subtotal"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 10
+                                      },
+                                      "tax": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false,
+                                        "nullable": true
+                                      },
+                                      "total": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "index",
+                                      "label",
+                                      "mode",
+                                      "transitDays",
+                                      "sections",
+                                      "tax",
+                                      "total"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 10
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SENT",
+                                    "ACCEPTED",
+                                    "EXPIRED",
+                                    "SUPERSEDED",
+                                    "NOT_CHOSEN"
+                                  ]
+                                },
+                                "sentAt": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "hasDocument": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "enquiryId",
+                                "number",
+                                "currency",
+                                "validUntil",
+                                "terms",
+                                "options",
+                                "status",
+                                "sentAt",
+                                "hasDocument"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "job": {
+                            "type": "object",
+                            "properties": {
+                              "ref": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "status"
+                            ],
+                            "additionalProperties": false,
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "status",
+                          "rfqRef",
+                          "purchaseOrders",
+                          "createdAt",
+                          "quotations",
+                          "job"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-enquiries/{id}": {
+      "get": {
+        "summary": "One enquiry with its quotations (sell prices, as on the PDF) and the job once accepted",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "QUOTED",
+                        "ACCEPTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "rfqRef": {
+                      "type": "string"
+                    },
+                    "purchaseOrders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "poErpId": {
+                            "type": "string"
+                          },
+                          "poNumber": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "poErpId",
+                          "poNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "quotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "enquiryId": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "number": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                          },
+                          "validUntil": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "nullable": true
+                          },
+                          "terms": {
+                            "type": "string",
+                            "maxLength": 4000,
+                            "nullable": true
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "index": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "FCL",
+                                    "LCL",
+                                    "AIR"
+                                  ],
+                                  "nullable": true
+                                },
+                                "transitDays": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "nullable": true
+                                },
+                                "sections": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "charges": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "description": {
+                                              "type": "string",
+                                              "maxLength": 300
+                                            },
+                                            "basis": {
+                                              "type": "string",
+                                              "maxLength": 40,
+                                              "nullable": true
+                                            },
+                                            "quantity": {
+                                              "type": "number",
+                                              "nullable": true
+                                            },
+                                            "rate": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false,
+                                              "nullable": true
+                                            },
+                                            "amount": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "description",
+                                            "basis",
+                                            "quantity",
+                                            "rate",
+                                            "amount"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 100
+                                      },
+                                      "subtotal": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "charges",
+                                      "subtotal"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 10
+                                },
+                                "tax": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true
+                                },
+                                "total": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "index",
+                                "label",
+                                "mode",
+                                "transitDays",
+                                "sections",
+                                "tax",
+                                "total"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 10
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SENT",
+                              "ACCEPTED",
+                              "EXPIRED",
+                              "SUPERSEDED",
+                              "NOT_CHOSEN"
+                            ]
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "hasDocument": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "enquiryId",
+                          "number",
+                          "currency",
+                          "validUntil",
+                          "terms",
+                          "options",
+                          "status",
+                          "sentAt",
+                          "hasDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "rfqRef",
+                    "purchaseOrders",
+                    "createdAt",
+                    "quotations",
+                    "job"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-enquiries/{id}/cancel": {
+      "post": {
+        "summary": "Cancel an enquiry",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "QUOTED",
+                        "ACCEPTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "rfqRef": {
+                      "type": "string"
+                    },
+                    "purchaseOrders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "poErpId": {
+                            "type": "string"
+                          },
+                          "poNumber": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "poErpId",
+                          "poNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "quotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "enquiryId": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "number": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                          },
+                          "validUntil": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "nullable": true
+                          },
+                          "terms": {
+                            "type": "string",
+                            "maxLength": 4000,
+                            "nullable": true
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "index": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "FCL",
+                                    "LCL",
+                                    "AIR"
+                                  ],
+                                  "nullable": true
+                                },
+                                "transitDays": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "nullable": true
+                                },
+                                "sections": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "charges": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "description": {
+                                              "type": "string",
+                                              "maxLength": 300
+                                            },
+                                            "basis": {
+                                              "type": "string",
+                                              "maxLength": 40,
+                                              "nullable": true
+                                            },
+                                            "quantity": {
+                                              "type": "number",
+                                              "nullable": true
+                                            },
+                                            "rate": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false,
+                                              "nullable": true
+                                            },
+                                            "amount": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "description",
+                                            "basis",
+                                            "quantity",
+                                            "rate",
+                                            "amount"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 100
+                                      },
+                                      "subtotal": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "charges",
+                                      "subtotal"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 10
+                                },
+                                "tax": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true
+                                },
+                                "total": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "index",
+                                "label",
+                                "mode",
+                                "transitDays",
+                                "sections",
+                                "tax",
+                                "total"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 10
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SENT",
+                              "ACCEPTED",
+                              "EXPIRED",
+                              "SUPERSEDED",
+                              "NOT_CHOSEN"
+                            ]
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "hasDocument": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "enquiryId",
+                          "number",
+                          "currency",
+                          "validUntil",
+                          "terms",
+                          "options",
+                          "status",
+                          "sentAt",
+                          "hasDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "rfqRef",
+                    "purchaseOrders",
+                    "createdAt",
+                    "quotations",
+                    "job"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-enquiries/{id}/accept": {
+      "post": {
+        "summary": "Accept one option of a quotation: the agent opens the job and books",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Same key within 24 hours returns the first answer"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quotation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "option": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "acceptedBy": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "quotation",
+                  "option",
+                  "acceptedBy"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "QUOTED",
+                        "ACCEPTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "rfqRef": {
+                      "type": "string"
+                    },
+                    "purchaseOrders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "poErpId": {
+                            "type": "string"
+                          },
+                          "poNumber": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "poErpId",
+                          "poNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "quotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "enquiryId": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "number": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                          },
+                          "validUntil": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "nullable": true
+                          },
+                          "terms": {
+                            "type": "string",
+                            "maxLength": 4000,
+                            "nullable": true
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "index": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "FCL",
+                                    "LCL",
+                                    "AIR"
+                                  ],
+                                  "nullable": true
+                                },
+                                "transitDays": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "nullable": true
+                                },
+                                "sections": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "charges": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "description": {
+                                              "type": "string",
+                                              "maxLength": 300
+                                            },
+                                            "basis": {
+                                              "type": "string",
+                                              "maxLength": 40,
+                                              "nullable": true
+                                            },
+                                            "quantity": {
+                                              "type": "number",
+                                              "nullable": true
+                                            },
+                                            "rate": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false,
+                                              "nullable": true
+                                            },
+                                            "amount": {
+                                              "type": "object",
+                                              "properties": {
+                                                "amount": {
+                                                  "type": "string",
+                                                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                                                },
+                                                "currency": {
+                                                  "type": "string",
+                                                  "minLength": 3,
+                                                  "maxLength": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "amount",
+                                                "currency"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "description",
+                                            "basis",
+                                            "quantity",
+                                            "rate",
+                                            "amount"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 100
+                                      },
+                                      "subtotal": {
+                                        "type": "object",
+                                        "properties": {
+                                          "amount": {
+                                            "type": "string",
+                                            "pattern": "^-?\\d+(\\.\\d+)?$"
+                                          },
+                                          "currency": {
+                                            "type": "string",
+                                            "minLength": 3,
+                                            "maxLength": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "amount",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "charges",
+                                      "subtotal"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 10
+                                },
+                                "tax": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false,
+                                  "nullable": true
+                                },
+                                "total": {
+                                  "type": "object",
+                                  "properties": {
+                                    "amount": {
+                                      "type": "string",
+                                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "amount",
+                                    "currency"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "index",
+                                "label",
+                                "mode",
+                                "transitDays",
+                                "sections",
+                                "tax",
+                                "total"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 10
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SENT",
+                              "ACCEPTED",
+                              "EXPIRED",
+                              "SUPERSEDED",
+                              "NOT_CHOSEN"
+                            ]
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "hasDocument": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "enquiryId",
+                          "number",
+                          "currency",
+                          "validUntil",
+                          "terms",
+                          "options",
+                          "status",
+                          "sentAt",
+                          "hasDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "job": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "rfqRef",
+                    "purchaseOrders",
+                    "createdAt",
+                    "quotations",
+                    "job"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-enquiries/{id}/quotations/{number}/document": {
+      "get": {
+        "summary": "The quotation PDF",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/bookings": {
+      "get": {
+        "summary": "Your shipments (jobs): bookings, vessel or flight, dates and the BL / AWB",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "jobRef": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "enquiryId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "customerRef": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "cargoReadyDate": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "departed": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "arrived": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "bookings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string"
+                                },
+                                "bookingNo": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "carrier": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "vessel": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "voyage": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "flightNo": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "portOfLoading": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "portOfDischarge": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "etd": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "eta": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "containerNos": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "bookingNo",
+                                "carrier",
+                                "vessel",
+                                "voyage",
+                                "flightNo",
+                                "portOfLoading",
+                                "portOfDischarge",
+                                "etd",
+                                "eta",
+                                "containerNos"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "transportDocument": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "BL",
+                                  "AWB"
+                                ]
+                              },
+                              "number": {
+                                "type": "string"
+                              },
+                              "final": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "number",
+                              "final"
+                            ],
+                            "additionalProperties": false,
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "jobRef",
+                          "status",
+                          "enquiryId",
+                          "customerRef",
+                          "cargoReadyDate",
+                          "departed",
+                          "arrived",
+                          "bookings",
+                          "transportDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/bookings/{jobRef}": {
+      "get": {
+        "summary": "One shipment",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "jobRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobRef": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "enquiryId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "customerRef": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "cargoReadyDate": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "departed": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "arrived": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          },
+                          "bookingNo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "carrier": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "vessel": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "voyage": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "flightNo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "portOfLoading": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "portOfDischarge": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "etd": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "eta": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "containerNos": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "bookingNo",
+                          "carrier",
+                          "vessel",
+                          "voyage",
+                          "flightNo",
+                          "portOfLoading",
+                          "portOfDischarge",
+                          "etd",
+                          "eta",
+                          "containerNos"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "transportDocument": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "BL",
+                            "AWB"
+                          ]
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "final": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "number",
+                        "final"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "jobRef",
+                    "status",
+                    "enquiryId",
+                    "customerRef",
+                    "cargoReadyDate",
+                    "departed",
+                    "arrived",
+                    "bookings",
+                    "transportDocument"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-invoices": {
+      "get": {
+        "summary": "The agent’s invoices to you (since = invoice date)",
+        "description": "Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": {
+                            "type": "string"
+                          },
+                          "invoiceDate": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "dueDate": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "total": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "currency"
+                            ],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "paidAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "jobRef": {
+                            "type": "string"
+                          },
+                          "enquiryId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "transportDocumentNumber": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "hasDocument": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "invoiceDate",
+                          "dueDate",
+                          "total",
+                          "paidAt",
+                          "jobRef",
+                          "enquiryId",
+                          "transportDocumentNumber",
+                          "hasDocument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/freight-invoices/{number}/document": {
+      "get": {
+        "summary": "The invoice PDF",
+        "description": "The number may contain slashes: send it URL-encoded. Needs an API key made for one customer (Administration → Integrations → API keys → For customer).",
+        "tags": [
+          "Freight"
+        ],
+        "parameters": [
+          {
+            "name": "number",
             "in": "path",
             "required": true,
             "schema": {

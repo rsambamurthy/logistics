@@ -10,8 +10,14 @@ async function request(method, url, body, isForm) {
     }
   }
   const res = await fetch(`/api${url}`, opts);
+  if (res.ok) sessionStorage.removeItem('aq.reloaded');
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) {
+    // A page loaded before an update can miss what the server now expects: load the new version once.
+    if (res.status === 403 && data?.code === 'CSRF' && !sessionStorage.getItem('aq.reloaded')) {
+      sessionStorage.setItem('aq.reloaded', '1');
+      window.location.reload();
+    }
     const err = new Error(data?.error || `Request failed (${res.status})`);
     err.status = res.status;
     if (res.status === 401 && !url.startsWith('/session') && !url.startsWith('/login')) window.dispatchEvent(new Event('aq:logout'));

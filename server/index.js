@@ -34,8 +34,10 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 const dist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist, { index: false, maxAge: '1h' }));
-  app.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  // Built files in assets/ have hashed names and can be kept a year; everything else (the page, the logo) is checked
+  // each time, so an update is seen at once.
+  app.use(express.static(dist, { index: false, setHeaders: (res, file) => res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
+  app.get('*', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 }
 
 // Upload limits get Quayly's own wording; everything else goes to the kit's error handler (plain messages, no internals).

@@ -62,9 +62,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 1,
               "type": "integer",
               "minimum": 1,
-              "default": 1
+              "maximum": 9007199254740991
             }
           },
           {
@@ -72,10 +73,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 50,
               "type": "integer",
               "minimum": 1,
-              "maximum": 200,
-              "default": 50
+              "maximum": 200
             }
           },
           {
@@ -84,7 +85,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
             }
           },
           {
@@ -162,7 +164,8 @@
                   },
                   "revision": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   },
                   "status": {
                     "type": "string"
@@ -171,9 +174,9 @@
                     "type": "string"
                   },
                   "poDate": {
+                    "nullable": true,
                     "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                    "nullable": true
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "currency": {
                     "type": "string",
@@ -181,6 +184,7 @@
                     "maxLength": 3
                   },
                   "total": {
+                    "nullable": true,
                     "type": "object",
                     "properties": {
                       "amount": {
@@ -196,22 +200,21 @@
                     "required": [
                       "amount",
                       "currency"
-                    ],
-                    "additionalProperties": false,
-                    "nullable": true
+                    ]
                   },
                   "incoterms": {
-                    "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "type": "string"
                   },
                   "paymentTerms": {
-                    "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "type": "string"
                   },
                   "buyer": {
                     "type": "object",
                     "properties": {
                       "entity": {
+                        "nullable": true,
                         "type": "object",
                         "properties": {
                           "code": {
@@ -224,25 +227,22 @@
                         "required": [
                           "code",
                           "name"
-                        ],
-                        "additionalProperties": false,
-                        "nullable": true
+                        ]
                       },
                       "name": {
-                        "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "type": "string"
                       },
                       "email": {
-                        "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "type": "string"
                       }
                     },
                     "required": [
                       "entity",
                       "name",
                       "email"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "supplier": {
                     "type": "object",
@@ -251,16 +251,16 @@
                         "type": "string"
                       },
                       "name": {
-                        "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "type": "string"
                       },
                       "country": {
-                        "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "type": "string"
                       },
                       "city": {
-                        "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -268,47 +268,50 @@
                       "name",
                       "country",
                       "city"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "lines": {
+                    "maxItems": 2000,
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
                         "lineNo": {
-                          "type": "integer"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         "itemCode": {
-                          "type": "string",
-                          "nullable": true
+                          "nullable": true,
+                          "type": "string"
                         },
                         "description": {
                           "type": "string"
                         },
                         "quantity": {
-                          "type": "number",
-                          "nullable": true
+                          "nullable": true,
+                          "type": "number"
                         },
                         "uom": {
-                          "type": "string",
-                          "nullable": true
+                          "nullable": true,
+                          "type": "string"
                         },
                         "hsn": {
-                          "type": "string",
-                          "nullable": true
+                          "nullable": true,
+                          "type": "string"
                         },
                         "needByDate": {
+                          "nullable": true,
                           "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                          "nullable": true
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                         },
                         "promisedDate": {
+                          "nullable": true,
                           "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                          "nullable": true
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                         },
                         "shipTo": {
+                          "nullable": true,
                           "type": "object",
                           "properties": {
                             "code": {
@@ -321,9 +324,7 @@
                           "required": [
                             "code",
                             "name"
-                          ],
-                          "additionalProperties": false,
-                          "nullable": true
+                          ]
                         }
                       },
                       "required": [
@@ -334,10 +335,8 @@
                         "uom",
                         "needByDate",
                         "shipTo"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "maxItems": 2000
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -352,8 +351,7 @@
                   "buyer",
                   "supplier",
                   "lines"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -461,6 +459,7 @@
                     "maxLength": 40
                   },
                   "purchaseOrders": {
+                    "maxItems": 50,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -477,132 +476,131 @@
                       "required": [
                         "poErpId",
                         "poNumber"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "maxItems": 50
+                      ]
+                    }
                   },
                   "mode": {
+                    "nullable": true,
                     "type": "string",
                     "enum": [
                       "FCL",
                       "LCL",
                       "AIR"
-                    ],
-                    "nullable": true
+                    ]
                   },
                   "incoterms": {
+                    "nullable": true,
                     "type": "string",
-                    "maxLength": 60,
-                    "nullable": true
+                    "maxLength": 60
                   },
                   "origin": {
                     "type": "object",
                     "properties": {
                       "name": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       },
                       "port": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 60,
-                        "nullable": true
+                        "maxLength": 60
                       },
                       "city": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 100,
-                        "nullable": true
+                        "maxLength": 100
                       },
                       "country": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 60,
-                        "nullable": true
+                        "maxLength": 60
                       }
                     },
                     "required": [
                       "name"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "destination": {
                     "type": "object",
                     "properties": {
                       "name": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       },
                       "port": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 60,
-                        "nullable": true
+                        "maxLength": 60
                       },
                       "city": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 100,
-                        "nullable": true
+                        "maxLength": 100
                       },
                       "country": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 60,
-                        "nullable": true
+                        "maxLength": 60
                       }
                     },
                     "required": [
                       "name"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "readyDate": {
+                    "nullable": true,
                     "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                    "nullable": true
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "deliverBy": {
+                    "nullable": true,
                     "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                    "nullable": true
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "quoteBy": {
+                    "nullable": true,
                     "type": "string",
                     "format": "date-time",
-                    "nullable": true
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                   },
                   "cargo": {
                     "type": "object",
                     "properties": {
                       "commodity": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 300,
-                        "nullable": true
+                        "maxLength": 300
                       },
                       "hsCode": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 20,
-                        "nullable": true
+                        "maxLength": 20
                       },
                       "packages": {
+                        "nullable": true,
                         "type": "integer",
                         "minimum": 0,
-                        "nullable": true
+                        "maximum": 9007199254740991
                       },
                       "packageType": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 40,
-                        "nullable": true
+                        "maxLength": 40
                       },
                       "grossWeightKg": {
+                        "nullable": true,
                         "type": "number",
-                        "minimum": 0,
-                        "nullable": true
+                        "minimum": 0
                       },
                       "volumeCbm": {
+                        "nullable": true,
                         "type": "number",
-                        "minimum": 0,
-                        "nullable": true
+                        "minimum": 0
                       },
                       "containers": {
+                        "maxItems": 20,
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -620,10 +618,8 @@
                           "required": [
                             "type",
                             "count"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "maxItems": 20
+                          ]
+                        }
                       },
                       "dangerousGoods": {
                         "type": "boolean"
@@ -636,32 +632,30 @@
                       "volumeCbm",
                       "containers",
                       "dangerousGoods"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "notes": {
+                    "nullable": true,
                     "type": "string",
-                    "maxLength": 2000,
-                    "nullable": true
+                    "maxLength": 2000
                   },
                   "requestedBy": {
                     "type": "object",
                     "properties": {
                       "name": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       },
                       "email": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       }
                     },
                     "required": [
                       "name"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
@@ -678,8 +672,7 @@
                   "cargo",
                   "notes",
                   "requestedBy"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -725,8 +718,7 @@
                         "required": [
                           "poErpId",
                           "poNumber"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "createdAt": {
@@ -751,43 +743,48 @@
                             "maxLength": 3
                           },
                           "validUntil": {
+                            "nullable": true,
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                            "nullable": true
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                           },
                           "terms": {
+                            "nullable": true,
                             "type": "string",
-                            "maxLength": 4000,
-                            "nullable": true
+                            "maxLength": 4000
                           },
                           "options": {
+                            "minItems": 1,
+                            "maxItems": 10,
                             "type": "array",
                             "items": {
                               "type": "object",
                               "properties": {
                                 "index": {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 },
                                 "label": {
                                   "type": "string",
                                   "maxLength": 100
                                 },
                                 "mode": {
+                                  "nullable": true,
                                   "type": "string",
                                   "enum": [
                                     "FCL",
                                     "LCL",
                                     "AIR"
-                                  ],
-                                  "nullable": true
+                                  ]
                                 },
                                 "transitDays": {
+                                  "nullable": true,
                                   "type": "integer",
                                   "minimum": 0,
-                                  "nullable": true
+                                  "maximum": 9007199254740991
                                 },
                                 "sections": {
+                                  "maxItems": 10,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -797,6 +794,7 @@
                                         "maxLength": 100
                                       },
                                       "charges": {
+                                        "maxItems": 100,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -806,15 +804,16 @@
                                               "maxLength": 300
                                             },
                                             "basis": {
+                                              "nullable": true,
                                               "type": "string",
-                                              "maxLength": 40,
-                                              "nullable": true
+                                              "maxLength": 40
                                             },
                                             "quantity": {
-                                              "type": "number",
-                                              "nullable": true
+                                              "nullable": true,
+                                              "type": "number"
                                             },
                                             "rate": {
+                                              "nullable": true,
                                               "type": "object",
                                               "properties": {
                                                 "amount": {
@@ -830,9 +829,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false,
-                                              "nullable": true
+                                              ]
                                             },
                                             "amount": {
                                               "type": "object",
@@ -850,8 +847,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -860,10 +856,8 @@
                                             "quantity",
                                             "rate",
                                             "amount"
-                                          ],
-                                          "additionalProperties": false
-                                        },
-                                        "maxItems": 100
+                                          ]
+                                        }
                                       },
                                       "subtotal": {
                                         "type": "object",
@@ -881,20 +875,18 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "name",
                                       "charges",
                                       "subtotal"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "maxItems": 10
+                                    ]
+                                  }
                                 },
                                 "tax": {
+                                  "nullable": true,
                                   "type": "object",
                                   "properties": {
                                     "amount": {
@@ -910,9 +902,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false,
-                                  "nullable": true
+                                  ]
                                 },
                                 "total": {
                                   "type": "object",
@@ -930,8 +920,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 }
                               },
                               "required": [
@@ -942,11 +931,8 @@
                                 "sections",
                                 "tax",
                                 "total"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 10
+                              ]
+                            }
                           },
                           "status": {
                             "type": "string",
@@ -959,8 +945,8 @@
                             ]
                           },
                           "sentAt": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "hasDocument": {
                             "type": "boolean"
@@ -976,11 +962,11 @@
                           "status",
                           "sentAt",
                           "hasDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "job": {
+                      "nullable": true,
                       "type": "object",
                       "properties": {
                         "ref": {
@@ -993,9 +979,7 @@
                       "required": [
                         "ref",
                         "status"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true
+                      ]
                     }
                   },
                   "required": [
@@ -1007,8 +991,7 @@
                     "createdAt",
                     "quotations",
                     "job"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1048,9 +1031,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 1,
               "type": "integer",
               "minimum": 1,
-              "default": 1
+              "maximum": 9007199254740991
             }
           },
           {
@@ -1058,10 +1042,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 50,
               "type": "integer",
               "minimum": 1,
-              "maximum": 200,
-              "default": 50
+              "maximum": 200
             }
           },
           {
@@ -1070,7 +1054,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
             }
           },
           {
@@ -1134,8 +1119,7 @@
                               "required": [
                                 "poErpId",
                                 "poNumber"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "createdAt": {
@@ -1160,43 +1144,48 @@
                                   "maxLength": 3
                                 },
                                 "validUntil": {
+                                  "nullable": true,
                                   "type": "string",
-                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                                  "nullable": true
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                                 },
                                 "terms": {
+                                  "nullable": true,
                                   "type": "string",
-                                  "maxLength": 4000,
-                                  "nullable": true
+                                  "maxLength": 4000
                                 },
                                 "options": {
+                                  "minItems": 1,
+                                  "maxItems": 10,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
                                     "properties": {
                                       "index": {
                                         "type": "integer",
-                                        "minimum": 0
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
                                       },
                                       "label": {
                                         "type": "string",
                                         "maxLength": 100
                                       },
                                       "mode": {
+                                        "nullable": true,
                                         "type": "string",
                                         "enum": [
                                           "FCL",
                                           "LCL",
                                           "AIR"
-                                        ],
-                                        "nullable": true
+                                        ]
                                       },
                                       "transitDays": {
+                                        "nullable": true,
                                         "type": "integer",
                                         "minimum": 0,
-                                        "nullable": true
+                                        "maximum": 9007199254740991
                                       },
                                       "sections": {
+                                        "maxItems": 10,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -1206,6 +1195,7 @@
                                               "maxLength": 100
                                             },
                                             "charges": {
+                                              "maxItems": 100,
                                               "type": "array",
                                               "items": {
                                                 "type": "object",
@@ -1215,15 +1205,16 @@
                                                     "maxLength": 300
                                                   },
                                                   "basis": {
+                                                    "nullable": true,
                                                     "type": "string",
-                                                    "maxLength": 40,
-                                                    "nullable": true
+                                                    "maxLength": 40
                                                   },
                                                   "quantity": {
-                                                    "type": "number",
-                                                    "nullable": true
+                                                    "nullable": true,
+                                                    "type": "number"
                                                   },
                                                   "rate": {
+                                                    "nullable": true,
                                                     "type": "object",
                                                     "properties": {
                                                       "amount": {
@@ -1239,9 +1230,7 @@
                                                     "required": [
                                                       "amount",
                                                       "currency"
-                                                    ],
-                                                    "additionalProperties": false,
-                                                    "nullable": true
+                                                    ]
                                                   },
                                                   "amount": {
                                                     "type": "object",
@@ -1259,8 +1248,7 @@
                                                     "required": [
                                                       "amount",
                                                       "currency"
-                                                    ],
-                                                    "additionalProperties": false
+                                                    ]
                                                   }
                                                 },
                                                 "required": [
@@ -1269,10 +1257,8 @@
                                                   "quantity",
                                                   "rate",
                                                   "amount"
-                                                ],
-                                                "additionalProperties": false
-                                              },
-                                              "maxItems": 100
+                                                ]
+                                              }
                                             },
                                             "subtotal": {
                                               "type": "object",
@@ -1290,20 +1276,18 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false
+                                              ]
                                             }
                                           },
                                           "required": [
                                             "name",
                                             "charges",
                                             "subtotal"
-                                          ],
-                                          "additionalProperties": false
-                                        },
-                                        "maxItems": 10
+                                          ]
+                                        }
                                       },
                                       "tax": {
+                                        "nullable": true,
                                         "type": "object",
                                         "properties": {
                                           "amount": {
@@ -1319,9 +1303,7 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false,
-                                        "nullable": true
+                                        ]
                                       },
                                       "total": {
                                         "type": "object",
@@ -1339,8 +1321,7 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -1351,11 +1332,8 @@
                                       "sections",
                                       "tax",
                                       "total"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "minItems": 1,
-                                  "maxItems": 10
+                                    ]
+                                  }
                                 },
                                 "status": {
                                   "type": "string",
@@ -1368,8 +1346,8 @@
                                   ]
                                 },
                                 "sentAt": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "hasDocument": {
                                   "type": "boolean"
@@ -1385,11 +1363,11 @@
                                 "status",
                                 "sentAt",
                                 "hasDocument"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "job": {
+                            "nullable": true,
                             "type": "object",
                             "properties": {
                               "ref": {
@@ -1402,9 +1380,7 @@
                             "required": [
                               "ref",
                               "status"
-                            ],
-                            "additionalProperties": false,
-                            "nullable": true
+                            ]
                           }
                         },
                         "required": [
@@ -1416,18 +1392,23 @@
                           "createdAt",
                           "quotations",
                           "job"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "total": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "page": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "pageSize": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -1435,8 +1416,7 @@
                     "total",
                     "page",
                     "pageSize"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1520,8 +1500,7 @@
                         "required": [
                           "poErpId",
                           "poNumber"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "createdAt": {
@@ -1546,43 +1525,48 @@
                             "maxLength": 3
                           },
                           "validUntil": {
+                            "nullable": true,
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                            "nullable": true
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                           },
                           "terms": {
+                            "nullable": true,
                             "type": "string",
-                            "maxLength": 4000,
-                            "nullable": true
+                            "maxLength": 4000
                           },
                           "options": {
+                            "minItems": 1,
+                            "maxItems": 10,
                             "type": "array",
                             "items": {
                               "type": "object",
                               "properties": {
                                 "index": {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 },
                                 "label": {
                                   "type": "string",
                                   "maxLength": 100
                                 },
                                 "mode": {
+                                  "nullable": true,
                                   "type": "string",
                                   "enum": [
                                     "FCL",
                                     "LCL",
                                     "AIR"
-                                  ],
-                                  "nullable": true
+                                  ]
                                 },
                                 "transitDays": {
+                                  "nullable": true,
                                   "type": "integer",
                                   "minimum": 0,
-                                  "nullable": true
+                                  "maximum": 9007199254740991
                                 },
                                 "sections": {
+                                  "maxItems": 10,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -1592,6 +1576,7 @@
                                         "maxLength": 100
                                       },
                                       "charges": {
+                                        "maxItems": 100,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -1601,15 +1586,16 @@
                                               "maxLength": 300
                                             },
                                             "basis": {
+                                              "nullable": true,
                                               "type": "string",
-                                              "maxLength": 40,
-                                              "nullable": true
+                                              "maxLength": 40
                                             },
                                             "quantity": {
-                                              "type": "number",
-                                              "nullable": true
+                                              "nullable": true,
+                                              "type": "number"
                                             },
                                             "rate": {
+                                              "nullable": true,
                                               "type": "object",
                                               "properties": {
                                                 "amount": {
@@ -1625,9 +1611,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false,
-                                              "nullable": true
+                                              ]
                                             },
                                             "amount": {
                                               "type": "object",
@@ -1645,8 +1629,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -1655,10 +1638,8 @@
                                             "quantity",
                                             "rate",
                                             "amount"
-                                          ],
-                                          "additionalProperties": false
-                                        },
-                                        "maxItems": 100
+                                          ]
+                                        }
                                       },
                                       "subtotal": {
                                         "type": "object",
@@ -1676,20 +1657,18 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "name",
                                       "charges",
                                       "subtotal"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "maxItems": 10
+                                    ]
+                                  }
                                 },
                                 "tax": {
+                                  "nullable": true,
                                   "type": "object",
                                   "properties": {
                                     "amount": {
@@ -1705,9 +1684,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false,
-                                  "nullable": true
+                                  ]
                                 },
                                 "total": {
                                   "type": "object",
@@ -1725,8 +1702,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 }
                               },
                               "required": [
@@ -1737,11 +1713,8 @@
                                 "sections",
                                 "tax",
                                 "total"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 10
+                              ]
+                            }
                           },
                           "status": {
                             "type": "string",
@@ -1754,8 +1727,8 @@
                             ]
                           },
                           "sentAt": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "hasDocument": {
                             "type": "boolean"
@@ -1771,11 +1744,11 @@
                           "status",
                           "sentAt",
                           "hasDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "job": {
+                      "nullable": true,
                       "type": "object",
                       "properties": {
                         "ref": {
@@ -1788,9 +1761,7 @@
                       "required": [
                         "ref",
                         "status"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true
+                      ]
                     }
                   },
                   "required": [
@@ -1802,8 +1773,7 @@
                     "createdAt",
                     "quotations",
                     "job"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1870,8 +1840,7 @@
                 },
                 "required": [
                   "reason"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1917,8 +1886,7 @@
                         "required": [
                           "poErpId",
                           "poNumber"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "createdAt": {
@@ -1943,43 +1911,48 @@
                             "maxLength": 3
                           },
                           "validUntil": {
+                            "nullable": true,
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                            "nullable": true
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                           },
                           "terms": {
+                            "nullable": true,
                             "type": "string",
-                            "maxLength": 4000,
-                            "nullable": true
+                            "maxLength": 4000
                           },
                           "options": {
+                            "minItems": 1,
+                            "maxItems": 10,
                             "type": "array",
                             "items": {
                               "type": "object",
                               "properties": {
                                 "index": {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 },
                                 "label": {
                                   "type": "string",
                                   "maxLength": 100
                                 },
                                 "mode": {
+                                  "nullable": true,
                                   "type": "string",
                                   "enum": [
                                     "FCL",
                                     "LCL",
                                     "AIR"
-                                  ],
-                                  "nullable": true
+                                  ]
                                 },
                                 "transitDays": {
+                                  "nullable": true,
                                   "type": "integer",
                                   "minimum": 0,
-                                  "nullable": true
+                                  "maximum": 9007199254740991
                                 },
                                 "sections": {
+                                  "maxItems": 10,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -1989,6 +1962,7 @@
                                         "maxLength": 100
                                       },
                                       "charges": {
+                                        "maxItems": 100,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -1998,15 +1972,16 @@
                                               "maxLength": 300
                                             },
                                             "basis": {
+                                              "nullable": true,
                                               "type": "string",
-                                              "maxLength": 40,
-                                              "nullable": true
+                                              "maxLength": 40
                                             },
                                             "quantity": {
-                                              "type": "number",
-                                              "nullable": true
+                                              "nullable": true,
+                                              "type": "number"
                                             },
                                             "rate": {
+                                              "nullable": true,
                                               "type": "object",
                                               "properties": {
                                                 "amount": {
@@ -2022,9 +1997,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false,
-                                              "nullable": true
+                                              ]
                                             },
                                             "amount": {
                                               "type": "object",
@@ -2042,8 +2015,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -2052,10 +2024,8 @@
                                             "quantity",
                                             "rate",
                                             "amount"
-                                          ],
-                                          "additionalProperties": false
-                                        },
-                                        "maxItems": 100
+                                          ]
+                                        }
                                       },
                                       "subtotal": {
                                         "type": "object",
@@ -2073,20 +2043,18 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "name",
                                       "charges",
                                       "subtotal"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "maxItems": 10
+                                    ]
+                                  }
                                 },
                                 "tax": {
+                                  "nullable": true,
                                   "type": "object",
                                   "properties": {
                                     "amount": {
@@ -2102,9 +2070,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false,
-                                  "nullable": true
+                                  ]
                                 },
                                 "total": {
                                   "type": "object",
@@ -2122,8 +2088,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 }
                               },
                               "required": [
@@ -2134,11 +2099,8 @@
                                 "sections",
                                 "tax",
                                 "total"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 10
+                              ]
+                            }
                           },
                           "status": {
                             "type": "string",
@@ -2151,8 +2113,8 @@
                             ]
                           },
                           "sentAt": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "hasDocument": {
                             "type": "boolean"
@@ -2168,11 +2130,11 @@
                           "status",
                           "sentAt",
                           "hasDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "job": {
+                      "nullable": true,
                       "type": "object",
                       "properties": {
                         "ref": {
@@ -2185,9 +2147,7 @@
                       "required": [
                         "ref",
                         "status"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true
+                      ]
                     }
                   },
                   "required": [
@@ -2199,8 +2159,7 @@
                     "createdAt",
                     "quotations",
                     "job"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2266,39 +2225,38 @@
                   },
                   "option": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   },
                   "acceptedBy": {
                     "type": "object",
                     "properties": {
                       "name": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       },
                       "email": {
+                        "nullable": true,
                         "type": "string",
-                        "maxLength": 200,
-                        "nullable": true
+                        "maxLength": 200
                       }
                     },
                     "required": [
                       "name"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "note": {
+                    "nullable": true,
                     "type": "string",
-                    "maxLength": 1000,
-                    "nullable": true
+                    "maxLength": 1000
                   }
                 },
                 "required": [
                   "quotation",
                   "option",
                   "acceptedBy"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -2344,8 +2302,7 @@
                         "required": [
                           "poErpId",
                           "poNumber"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "createdAt": {
@@ -2370,43 +2327,48 @@
                             "maxLength": 3
                           },
                           "validUntil": {
+                            "nullable": true,
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                            "nullable": true
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                           },
                           "terms": {
+                            "nullable": true,
                             "type": "string",
-                            "maxLength": 4000,
-                            "nullable": true
+                            "maxLength": 4000
                           },
                           "options": {
+                            "minItems": 1,
+                            "maxItems": 10,
                             "type": "array",
                             "items": {
                               "type": "object",
                               "properties": {
                                 "index": {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 },
                                 "label": {
                                   "type": "string",
                                   "maxLength": 100
                                 },
                                 "mode": {
+                                  "nullable": true,
                                   "type": "string",
                                   "enum": [
                                     "FCL",
                                     "LCL",
                                     "AIR"
-                                  ],
-                                  "nullable": true
+                                  ]
                                 },
                                 "transitDays": {
+                                  "nullable": true,
                                   "type": "integer",
                                   "minimum": 0,
-                                  "nullable": true
+                                  "maximum": 9007199254740991
                                 },
                                 "sections": {
+                                  "maxItems": 10,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -2416,6 +2378,7 @@
                                         "maxLength": 100
                                       },
                                       "charges": {
+                                        "maxItems": 100,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -2425,15 +2388,16 @@
                                               "maxLength": 300
                                             },
                                             "basis": {
+                                              "nullable": true,
                                               "type": "string",
-                                              "maxLength": 40,
-                                              "nullable": true
+                                              "maxLength": 40
                                             },
                                             "quantity": {
-                                              "type": "number",
-                                              "nullable": true
+                                              "nullable": true,
+                                              "type": "number"
                                             },
                                             "rate": {
+                                              "nullable": true,
                                               "type": "object",
                                               "properties": {
                                                 "amount": {
@@ -2449,9 +2413,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false,
-                                              "nullable": true
+                                              ]
                                             },
                                             "amount": {
                                               "type": "object",
@@ -2469,8 +2431,7 @@
                                               "required": [
                                                 "amount",
                                                 "currency"
-                                              ],
-                                              "additionalProperties": false
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -2479,10 +2440,8 @@
                                             "quantity",
                                             "rate",
                                             "amount"
-                                          ],
-                                          "additionalProperties": false
-                                        },
-                                        "maxItems": 100
+                                          ]
+                                        }
                                       },
                                       "subtotal": {
                                         "type": "object",
@@ -2500,20 +2459,18 @@
                                         "required": [
                                           "amount",
                                           "currency"
-                                        ],
-                                        "additionalProperties": false
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "name",
                                       "charges",
                                       "subtotal"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  "maxItems": 10
+                                    ]
+                                  }
                                 },
                                 "tax": {
+                                  "nullable": true,
                                   "type": "object",
                                   "properties": {
                                     "amount": {
@@ -2529,9 +2486,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false,
-                                  "nullable": true
+                                  ]
                                 },
                                 "total": {
                                   "type": "object",
@@ -2549,8 +2504,7 @@
                                   "required": [
                                     "amount",
                                     "currency"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 }
                               },
                               "required": [
@@ -2561,11 +2515,8 @@
                                 "sections",
                                 "tax",
                                 "total"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 10
+                              ]
+                            }
                           },
                           "status": {
                             "type": "string",
@@ -2578,8 +2529,8 @@
                             ]
                           },
                           "sentAt": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "hasDocument": {
                             "type": "boolean"
@@ -2595,11 +2546,11 @@
                           "status",
                           "sentAt",
                           "hasDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "job": {
+                      "nullable": true,
                       "type": "object",
                       "properties": {
                         "ref": {
@@ -2612,9 +2563,7 @@
                       "required": [
                         "ref",
                         "status"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true
+                      ]
                     }
                   },
                   "required": [
@@ -2626,8 +2575,7 @@
                     "createdAt",
                     "quotations",
                     "job"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2716,9 +2664,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 1,
               "type": "integer",
               "minimum": 1,
-              "default": 1
+              "maximum": 9007199254740991
             }
           },
           {
@@ -2726,10 +2675,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 50,
               "type": "integer",
               "minimum": 1,
-              "maximum": 200,
-              "default": 50
+              "maximum": 200
             }
           },
           {
@@ -2738,7 +2687,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
             }
           }
         ],
@@ -2762,24 +2712,24 @@
                             "type": "string"
                           },
                           "enquiryId": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "customerRef": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "cargoReadyDate": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "departed": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "arrived": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "bookings": {
                             "type": "array",
@@ -2790,40 +2740,40 @@
                                   "type": "string"
                                 },
                                 "bookingNo": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "carrier": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "vessel": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "voyage": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "flightNo": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "portOfLoading": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "portOfDischarge": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "etd": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "eta": {
-                                  "type": "string",
-                                  "nullable": true
+                                  "nullable": true,
+                                  "type": "string"
                                 },
                                 "containerNos": {
                                   "type": "array",
@@ -2844,11 +2794,11 @@
                                 "etd",
                                 "eta",
                                 "containerNos"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "transportDocument": {
+                            "nullable": true,
                             "type": "object",
                             "properties": {
                               "kind": {
@@ -2869,9 +2819,7 @@
                               "kind",
                               "number",
                               "final"
-                            ],
-                            "additionalProperties": false,
-                            "nullable": true
+                            ]
                           }
                         },
                         "required": [
@@ -2884,18 +2832,23 @@
                           "arrived",
                           "bookings",
                           "transportDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "total": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "page": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "pageSize": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -2903,8 +2856,7 @@
                     "total",
                     "page",
                     "pageSize"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2962,24 +2914,24 @@
                       "type": "string"
                     },
                     "enquiryId": {
-                      "type": "string",
-                      "nullable": true
+                      "nullable": true,
+                      "type": "string"
                     },
                     "customerRef": {
-                      "type": "string",
-                      "nullable": true
+                      "nullable": true,
+                      "type": "string"
                     },
                     "cargoReadyDate": {
-                      "type": "string",
-                      "nullable": true
+                      "nullable": true,
+                      "type": "string"
                     },
                     "departed": {
-                      "type": "string",
-                      "nullable": true
+                      "nullable": true,
+                      "type": "string"
                     },
                     "arrived": {
-                      "type": "string",
-                      "nullable": true
+                      "nullable": true,
+                      "type": "string"
                     },
                     "bookings": {
                       "type": "array",
@@ -2990,40 +2942,40 @@
                             "type": "string"
                           },
                           "bookingNo": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "carrier": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "vessel": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "voyage": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "flightNo": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "portOfLoading": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "portOfDischarge": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "etd": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "eta": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "containerNos": {
                             "type": "array",
@@ -3044,11 +2996,11 @@
                           "etd",
                           "eta",
                           "containerNos"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "transportDocument": {
+                      "nullable": true,
                       "type": "object",
                       "properties": {
                         "kind": {
@@ -3069,9 +3021,7 @@
                         "kind",
                         "number",
                         "final"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true
+                      ]
                     }
                   },
                   "required": [
@@ -3084,8 +3034,7 @@
                     "arrived",
                     "bookings",
                     "transportDocument"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3124,9 +3073,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 1,
               "type": "integer",
               "minimum": 1,
-              "default": 1
+              "maximum": 9007199254740991
             }
           },
           {
@@ -3134,10 +3084,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 50,
               "type": "integer",
               "minimum": 1,
-              "maximum": 200,
-              "default": 50
+              "maximum": 200
             }
           },
           {
@@ -3146,7 +3096,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
             }
           }
         ],
@@ -3167,14 +3118,15 @@
                             "type": "string"
                           },
                           "invoiceDate": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "dueDate": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "total": {
+                            "nullable": true,
                             "type": "object",
                             "properties": {
                               "amount": {
@@ -3187,24 +3139,22 @@
                             "required": [
                               "amount",
                               "currency"
-                            ],
-                            "additionalProperties": false,
-                            "nullable": true
+                            ]
                           },
                           "paidAt": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "jobRef": {
                             "type": "string"
                           },
                           "enquiryId": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "transportDocumentNumber": {
-                            "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "type": "string"
                           },
                           "hasDocument": {
                             "type": "boolean"
@@ -3220,18 +3170,23 @@
                           "enquiryId",
                           "transportDocumentNumber",
                           "hasDocument"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "total": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "page": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "pageSize": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -3239,8 +3194,7 @@
                     "total",
                     "page",
                     "pageSize"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }

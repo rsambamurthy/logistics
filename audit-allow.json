@@ -1,8 +1,0 @@
-[
-  {
-    "id": "GHSA-mrhx-c7xc-m3w5",
-    "package": "zod",
-    "reason": "No fix in zod 3 (fixed in zod 4.6.6). Request bodies are capped (5 MB here), which bounds the collections zod validates. Move the kits and products to zod 4.",
-    "until": "2027-02-28"
-  }
-]

@@ -10,6 +10,7 @@ import { quoteHousekeeping } from './services/customerQuote.js';
 import { lifecycleSweep } from './services/lifecycle.js';
 import { trackingSweep } from './services/tracking.js';
 import { delaySweep } from './services/delay.js';
+import { deliverOnce, sweepLinkDeliveries } from './services/linkOut.js';
 
 export const jobs = createJobs({ databaseUrl: process.env.DATABASE_URL, enabled: process.env.JOBS_ENABLED !== 'false', logger });
 
@@ -18,6 +19,9 @@ jobs.defineJob('mail.poll', () => forEachTenant(() => pollAll()), { policy: 'sin
 jobs.defineJob('quotes.housekeeping', () => forEachTenant(async () => { await autoRemind(); await quoteHousekeeping(); }), { policy: 'singleton', retryLimit: 1 });
 jobs.defineJob('tracking.sweep', () => forEachTenant(() => trackingSweep()), { policy: 'singleton', retryLimit: 1, expireInSeconds: 900 });
 jobs.defineJob('delay.sweep', () => forEachTenant(() => delaySweep()), { policy: 'singleton', retryLimit: 1 });
+// Events back to a buyer's VendorGate: each delivery once, failures retried on the API kit's schedule.
+jobs.defineJob('link.deliver', ({ id }) => deliverOnce(id), { retryLimit: 0, expireInSeconds: 120 });
+jobs.defineJob('links.sweep', () => sweepLinkDeliveries(), { policy: 'singleton', retryLimit: 0, expireInSeconds: 50 });
 jobs.defineJob('lifecycle.sweep', async () => { const n = await lifecycleSweep(); if (n) logger.info(`lifecycle emails sent: ${n}`); await dropOldIdempotencyKeys(); }, { policy: 'singleton', retryLimit: 1 });
 
 /** Mailboxes every MAIL_POLL_SECONDS (whole minutes, at least one), the rest as before: 15 / 30 / 60 minutes. */
@@ -29,6 +33,7 @@ export function schedules() {
     { name: 'tracking.sweep', cron: '*/30 * * * *' },
     { name: 'delay.sweep', cron: '7 * * * *' },
     { name: 'lifecycle.sweep', cron: '13 * * * *' },
+    { name: 'links.sweep', cron: '* * * * *' },
   ];
 }
 

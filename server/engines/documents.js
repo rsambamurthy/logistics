@@ -15,6 +15,7 @@ export const DOC_TYPES = [
   { code: 'booking', name: 'Booking confirmation', from: 'agent' },
   { code: 'draft_bl', name: 'Draft BL', air: 'Draft AWB', from: 'agent' },
   { code: 'bl', name: 'Bill of lading', air: 'Air waybill', from: 'agent' },
+  { code: 'freight_invoice', name: 'Our invoice to the customer', from: 'us' },
   { code: 'other', name: 'Other', from: 'customer' },
 ];
 export const docName = (code, mode) => {

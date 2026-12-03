@@ -3,13 +3,12 @@
 // Plus the inbound address for a buyer's VendorGate (signed X-Integrata-* events, no API key).
 import express from 'express';
 import { z, validate } from '@integrata/server-kit';
-import { ApiError, bearerAuth, idempotency, listAnswer, ListQuery, openApi, PurchaseOrderData, verifyWebhook } from '@integrata/api-kit';
+import { ApiError, bearerAuth, idempotency, inboundEvents, listAnswer, ListQuery, openApi, PurchaseOrderData } from '@integrata/api-kit';
 import { runAsTenant } from '../db.js';
 import { getTenant } from '../services/tenants.js';
 import { idempotencyStore, linkForToken, tenantForKey, touchLink } from '../services/apiAccess.js';
 import { apiView, applyEvent, getProjection, listProjections, upsertFromOrder } from '../services/projections.js';
 import { rateLimit } from '../lib/rateLimit.js';
-import { log } from '../lib/log.js';
 
 const r = express.Router();
 const ah = (fn) => (req, res, next) => {
@@ -17,26 +16,18 @@ const ah = (fn) => (req, res, next) => {
   return req.tenant ? runAsTenant(req.tenant, run) : run();
 };
 
-/* ---------- inbound events from a buyer's VendorGate ---------- */
-const Envelope = z.object({ id: z.string(), event: z.string(), product: z.string(), tenant: z.string(), occurredAt: z.string(), data: z.unknown() });
-r.post('/inbound/vendorgate/:token', rateLimit({ max: 600, windowMs: 60_000, key: (req) => `inbound|${req.params.token}` }), async (req, res, next) => {
-  try {
-    const link = await linkForToken(req.params.token);
-    if (!link) throw new ApiError(404, 'Unknown address', 'NO_LINK');
-    const v = verifyWebhook({ secret: link.secret, body: req.rawBody || Buffer.from(''), header: (n) => req.get(n) });
-    if (!v.ok) throw new ApiError(401, v.reason === 'STALE' ? 'The delivery is too old (check the sender’s clock)' : 'The signature does not match. Check the signing secret.', v.reason);
-    const env = validate(Envelope, req.body);
+/* ---------- inbound events from a buyer's VendorGate (the API kit checks address, signature, envelope and contract) ---------- */
+r.post('/inbound/vendorgate/:token', rateLimit({ max: 600, windowMs: 60_000, key: (req) => `inbound|${req.params.token}` }), inboundEvents({
+  findLink: async (token) => {
+    const link = await linkForToken(token);
+    if (!link) return null;
     const tenant = await getTenant(link.tenant_id);
     if (!tenant || tenant.status === 'suspended') throw new ApiError(403, 'This workspace is not active');
-    const result = await runAsTenant(tenant, () => applyEvent(link, env, v.delivery));
-    await touchLink(link.id);
-    res.json({ received: true, ...result });
-  } catch (e) {
-    if (e?.name === 'ZodError') return next(new ApiError(422, 'The event data does not match the purchase order contract', 'BAD_EVENT_DATA', e.issues.slice(0, 20)));
-    if (!(e instanceof ApiError)) log.warn('inbound event failed', e);
-    next(e);
-  }
-});
+    return { ...link, tenant };
+  },
+  apply: (link, env, delivery) => runAsTenant(link.tenant, () => applyEvent(link, env, delivery)),
+  touched: (link) => touchLink(link.id),
+}));
 
 /* ---------- the description ---------- */
 const ProjectionQuery = ListQuery.extend({ status: z.enum(['EXPECTED', 'READY', 'SHIPPED', 'CANCELLED']).optional() });

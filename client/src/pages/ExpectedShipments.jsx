@@ -76,6 +76,10 @@ function Detail({ p, onClose, onRfq, onStatus, canEdit, busy }) {
         { label: '#', render: (l) => l.lineNo }, { label: 'Item', render: (l) => <>{l.description}{l.itemCode ? <span className="small muted"> {l.itemCode}</span> : null}</> },
         { label: 'Quantity', render: (l) => qty(l) || '—' }, { label: 'HS code', render: (l) => l.hsn || '—' }, { label: 'Need by', render: (l) => (l.needByDate ? fmtDate(l.needByDate) : '—') },
       ]} />
+      {p.readiness && !p.shipment && <div className="alert alert-info small">Goods ready {fmtDate(p.readiness.readyDate)} (readiness notice {p.readiness.number})
+        {[p.readiness.packages && `${p.readiness.packages} ${p.readiness.packageType || 'packages'}`, p.readiness.grossWeightKg && `${p.readiness.grossWeightKg} kg`, p.readiness.volumeCbm && `${p.readiness.volumeCbm} cbm`].filter(Boolean).map((x) => ` · ${x}`).join('')}
+        {p.readiness.pickup?.name ? ` · pick up at ${[p.readiness.pickup.name, p.readiness.pickup.city].filter(Boolean).join(', ')}` : ''}
+        {p.readiness.contact?.name ? ` · contact ${p.readiness.contact.name}${p.readiness.contact.email ? ` (${p.readiness.contact.email})` : ''}` : ''}</div>}
       {p.shipment && <div className="alert alert-success small">Shipment notice {p.shipment.number}{p.shipment.shipDate ? ` · shipped ${fmtDate(p.shipment.shipDate)}` : ''}{p.shipment.carrier ? ` · ${p.shipment.carrier}` : ''}{p.shipment.trackingNo ? ` · ${p.shipment.trackingNo}` : ''}</div>}
       <div><div className="muted small">History</div>
         <ul className="small plain">{(p.history || []).slice().reverse().map((h, i) => <li key={i}>{fmtDateTime(h.at)} — {h.note}</li>)}</ul></div>

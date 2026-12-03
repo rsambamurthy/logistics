@@ -34,6 +34,16 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
   (signed events to `/api/v1/inbound/vendorgate/<token>`, set up under Administration → Integrations) or
   `POST /api/v1/shipment-projections`. Event data is checked with the kit's shared contracts (`PurchaseOrderData`,
   `ShipmentData`) — never re-type that shape here. Screen `pages/ExpectedShipments.jsx` ("Get freight rates" → `rfqFromProjection`; on screens it is never "Make RFQ", so it isn't confused with the buyer's goods RFQ in VendorGate).
+- Freight with a buyer on VendorGate (`services/freight.js`, over the same link). Contracts are the API kit's (`FreightEnquiryData`…); the inbound address is the kit's `inboundEvents`.
+  - In:
+    - `readiness_notice.*` → expected shipment READY with `readiness`
+    - `freight_enquiry.requested` / `.cancelled` → a draft RFQ (`rfqs.link_id` / `enquiry_id` / `enquiry`; legs from `legsForIncoterm`, shared with `rfqFromProjection` through `rfqDraft`)
+    - `freight_quotation.accepted` → `acceptQuoteAndOpenJob` (`services/jobs.js`; the screen uses the same function)
+  - Out (`services/linkOut.js`: the link's `reply_url` / sealed secret, `link_deliveries` log, job `link.deliver`, sweep `links.sweep` every minute):
+    - `freight_quotation.sent` (from `emailCustomerQuote`; sell side only — never buy prices, agents or margins)
+    - `transport_document.issued` (button on the job)
+    - `freight_invoice.issued` (by itself once the job's invoice fields and its "Our invoice to the customer" PDF are there; `maybeSendFreightInvoice`)
+  - Screens: Integrations → Replies, `VendorGateCard` on the job, the enquiry banner on the RFQ, readiness on Expected shipments.
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

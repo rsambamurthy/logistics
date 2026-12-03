@@ -43,7 +43,7 @@ export const idempotencyStore = {
 export const dropOldIdempotencyKeys = () => pq("DELETE FROM api_idempotency WHERE created_at < now() - interval '25 hours'");
 
 /* ---------- links from a buyer's VendorGate ---------- */
-const linkView = (l) => ({ id: l.id, name: l.name, source: l.source, customer_id: l.customer_id, active: l.active, last_event_at: l.last_event_at, created_at: l.created_at, url_token: l.token });
+const linkView = (l) => ({ id: l.id, name: l.name, source: l.source, customer_id: l.customer_id, active: l.active, last_event_at: l.last_event_at, created_at: l.created_at, url_token: l.token, reply_url: l.reply_url || null, reply_ready: !!(l.reply_url && l.reply_secret_enc) });
 export const listLinks = async (tenantId) => (await pq('SELECT * FROM inbound_links WHERE tenant_id=$1 ORDER BY created_at DESC', [tenantId])).map(linkView);
 /** A new link: the address token and signing secret (shown once) to enter in the buyer's VendorGate. */
 export async function createLink(tenantId, { name, customer_id }, actor) {

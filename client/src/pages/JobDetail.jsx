@@ -13,6 +13,7 @@ import { PiecesEditor } from '../components/consol.jsx';
 import AgentInvoices from '../components/AgentInvoices.jsx';
 import DelayRisk from '../components/DelayRisk.jsx';
 import { DocCheck, JobInvoice } from '../components/planning.jsx';
+import VendorGateCard from '../components/VendorGateCard.jsx';
 import { useCan } from '../components/session.js';
 
 
@@ -278,7 +279,7 @@ export default function JobDetail() {
         ]}
       />
       <ReadOnly when={!can('jobs.manage')}>
-      {tab === 'overview' && <div className="stack"><Overview d={d.data} set={set} /><JobInvoice job={d.data.job} canManage={can('jobs.manage')} onChanged={async () => set(await api.get(`/jobs/${d.data.job.id}`))} /></div>}
+      {tab === 'overview' && <div className="stack"><Overview d={d.data} set={set} /><JobInvoice job={d.data.job} canManage={can('jobs.manage')} onChanged={async () => set(await api.get(`/jobs/${d.data.job.id}`))} />{d.data.vendorgate && <VendorGateCard job={d.data.job} vg={d.data.vendorgate} canManage={can('jobs.manage')} onChanged={async () => set(await api.get(`/jobs/${d.data.job.id}`))} />}</div>}
       {tab === 'bookings' && <Bookings d={d.data} set={set} />}
       {tab === 'costs' && can('costs.view') && <div className="stack"><AgentInvoices d={d.data} /><Costs d={d.data} set={set} /></div>}
       {tab === 'docs' && <div className="stack"><DocCheck jobId={d.data.job.id} canManage={can('jobs.manage')} /><JobDocuments d={d.data} set={set} /></div>}

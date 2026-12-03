@@ -70,6 +70,24 @@ export async function applyEvent(link, env, deliveryId) {
           note(env.event, cancelled ? `Shipment notice ${s.number} cancelled${s.cancelReason ? `: ${s.cancelReason}` : ''}` : `Shipment notice ${s.number}${s.shipDate ? `, shipped ${s.shipDate}` : ''}${s.carrier ? `, ${s.carrier}` : ''}`)]);
       return { result: 'shipment noted', id: p.id };
     }
+    case 'readiness_notice.submitted':
+    case 'readiness_notice.cancelled': {
+      const r = env.data.readinessNotice;
+      const p = await byOrder(link.source, ctx.buyerRef, r.poErpId);
+      if (!p) return { result: 'no projection for this order' };
+      const cancelled = r.status === 'CANCELLED';
+      const status = ['shipped', 'cancelled'].includes(p.status) ? p.status : cancelled ? 'expected' : 'ready';
+      const text = cancelled ? `Readiness notice ${r.number} withdrawn` : `Goods ready ${r.readyDate}${r.packages ? `, ${r.packages} packages` : ''}${r.grossWeightKg ? `, ${r.grossWeightKg} kg` : ''}${r.volumeCbm ? `, ${r.volumeCbm} cbm` : ''}`;
+      await q('UPDATE shipment_projections SET status=$2, readiness=$3, history=history || $4::jsonb, updated_at=now() WHERE id=$1',
+        [p.id, status, cancelled ? null : JSON.stringify(r), note(env.event, text)]);
+      return { result: cancelled ? 'readiness withdrawn' : 'marked ready', id: p.id };
+    }
+    case 'freight_enquiry.requested':
+      return (await import('./freight.js')).rfqFromEnquiry(link, ctx.buyerRef, env.data.freightEnquiry);
+    case 'freight_enquiry.cancelled':
+      return (await import('./freight.js')).cancelEnquiry(link, env.data.freightEnquiry);
+    case 'freight_quotation.accepted':
+      return (await import('./freight.js')).acceptFromBuyer(link, env.data.freightQuotation);
     case 'webhook.tested':
       return { result: 'test received' };
     default:
@@ -129,10 +147,15 @@ export async function rfqFromProjection(id, userId) {
   const s = p.supplier || {};
   const lines = p.lines || [];
   const commodity = lines.map((l) => `${l.description}${l.quantity ? ` × ${l.quantity}${l.uom ? ` ${l.uom}` : ''}` : ''}`).join('; ').slice(0, 500);
+  const r = p.readiness || null; // the supplier's readiness notice, when there is one
+  const { rfqDraft } = await import('./freight.js');
   const rfq = await createRfq({
-    mode: 'SEA', requester_id: p.customer_id || null, requester_role: 'customer', requester_ref: p.po_number,
-    pickup_place: [s.city, s.country].filter(Boolean).join(', ') || null,
-    delivery_place: p.ship_to?.name || null, incoterm: p.incoterm || null, commodity,
+    ...rfqDraft({ incoterm: p.incoterm, volumeCbm: r?.volumeCbm ?? null }),
+    requester_id: p.customer_id || null, requester_role: 'customer', requester_ref: p.po_number,
+    pickup_place: (r?.pickup && [r.pickup.name, r.pickup.city, r.pickup.country].filter(Boolean).join(', ')) || [s.city, s.country].filter(Boolean).join(', ') || null,
+    delivery_place: p.ship_to?.name || null, commodity,
+    ready_date: r?.readyDate || null, packages: r?.packages ?? null, package_type: r?.packageType || null,
+    gross_weight_kg: r?.grossWeightKg ?? null, volume_cbm: r?.volumeCbm ?? null, dangerous_goods: r?.dangerousGoods ?? null,
     hs_code: lines.find((l) => l.hsn)?.hsn || null,
     cargo_value: p.total ? Number(p.total.amount) : null, cargo_value_currency: p.total?.currency || null,
     deliver_by: p.need_by || null,

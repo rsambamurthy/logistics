@@ -4,6 +4,9 @@ import { pq, pone, migrateTenant, runAsTenant, one, q } from '../db.js';
 import { setSetting } from './settings.js';
 import { sendVerification } from './accountTokens.js';
 import { log } from '../lib/log.js';
+import { newTenantAlert, platformAlertRecipients } from '@integrata/server-kit';
+import { sendSystemMail } from './systemMail.js';
+import { PRODUCT } from '../lib/brand.js';
 
 const TRIAL_DAYS = Number(process.env.TRIAL_DAYS || 14);
 const GRACE_DAYS = 3;
@@ -75,7 +78,20 @@ export async function signUp({ company, name, email, password, country }) {
   });
   await pq('INSERT INTO accounts(email,tenant_id,user_id) VALUES($1,$2,$3)', [mail, tenant.id, user.id]);
   await sendVerification({ email: mail, tenantId: tenant.id, userId: user.id, name }).catch((e) => log.error('verification mail', e.message));
+  alertPlatformOwner(full, { name: name || mail, email: mail }).catch((e) => log.error('platform sign-up alert', e.message));
   return { tenant: full, user };
+}
+
+/** Tells the platform owner about a new workspace (PLATFORM_ALERT_EMAILS; the kit's newTenantAlert, as VendorGate and Gold). */
+export async function alertPlatformOwner(tenant, owner) {
+  const to = platformAlertRecipients();
+  if (!to.length) return;
+  const msg = newTenantAlert({
+    product: PRODUCT.name, tenant: tenant.name, slug: tenant.slug, owner,
+    plan: tenant.plan_name || tenant.plan_code, trialEndsAt: tenant.trial_ends_at ? new Date(tenant.trial_ends_at) : null,
+    place: tenant.country || null,
+  });
+  for (const address of to) await sendSystemMail({ to: address, subject: msg.subject, text: msg.text });
 }
 
 export async function tenantForEmail(email) {

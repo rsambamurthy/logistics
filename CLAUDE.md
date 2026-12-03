@@ -55,6 +55,9 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
   `passwordRefusal` used by `login()`), `routes/integrata.js` mounted at `/api/auth/integrata` behind `optionalAuth`,
   Administration > Users: `/settings/integrata`. Integrata sessions carry `ts` (two-step done at Integrata) so no second
   set-up is asked. Rate limits now come from the kit (`lib/rateLimit.js` wraps them). Test: `tests/integrata.test.js`.
+- New sign-ups email the platform owner (`PLATFORM_ALERT_EMAILS`, comma-separated): `alertPlatformOwner` in
+  `services/tenants.js` with the kit's `newTenantAlert`, sent by `sendSystemMail` (Resend; logged while
+  `RESEND_API_KEY` is not set). Same alert as VendorGate and SmartAppt Gold. Test: `tests/platformAlert.test.js`.
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

@@ -44,6 +44,11 @@ This product follows the **Integrata Standard** — `integrata-platform/STANDARD
     - `transport_document.issued` (button on the job)
     - `freight_invoice.issued` (by itself once the job's invoice fields and its "Our invoice to the customer" PDF are there; `maybeSendFreightInvoice`)
   - Screens: Integrations → Replies, `VendorGateCard` on the job, the enquiry banner on the RFQ, readiness on Expected shipments.
+- Buyers not on VendorGate use `/api/v1` with a key made for one customer (`api_keys.customer_id`; `req.apiCustomerId`). Such a key sees only that customer:
+  - its expected shipments;
+  - `/freight-enquiries` (+ `/cancel`, `/accept`, quotation PDF), `/bookings`, `/freight-invoices` (+ PDF).
+
+  The views are in `services/buyerApi.js`. Enquiries go through the same `rfqFromEnquiry` / `cancelEnquiry` / `acceptFromBuyer` as the VendorGate link, with an origin from `originOfKey` instead of `originOfLink`. Tests: `tests/buyerApi.test.js`.
 - `@integrata/ui` is loaded first in `client/src/main.jsx`: the frame, NavIcon, buttons, alerts, modal, tabs, badges,
   spinner and their CSS come from the kit — change them there, not here. `components/ui.jsx` only keeps Quayly's prop
   names (`variant="ghost"` → secondary, `color="green"` → success, `wide` → the kit's `size="xl"`).

@@ -56,7 +56,7 @@ export async function createJobFromQuote(customerQuoteId, option, user) {
   // a job for a buyer on VendorGate keeps the link, so the BL / AWB and the invoice can go back
   const { enquiryOf } = await import('./freight.js');
   const e = await enquiryOf(cq.rfq_id);
-  if (e?.link_id) await q('UPDATE jobs SET link_id=$2, enquiry_id=$3, purchase_orders=$4 WHERE id=$1', [job.id, e.link_id, e.enquiry_id, JSON.stringify(e.enquiry?.purchaseOrders || [])]);
+  if (e?.enquiry_id) await q('UPDATE jobs SET link_id=$2, enquiry_id=$3, purchase_orders=$4 WHERE id=$1', [job.id, e.link_id || null, e.enquiry_id, JSON.stringify(e.enquiry?.purchaseOrders || [])]);
   await audit(user || null, 'Opened job', { entity: 'job', entityId: job.id, rfqId: rfq.id, summary: `${job.ref} from ${cq.ref}`, jobId: job.id });
   return job;
 }

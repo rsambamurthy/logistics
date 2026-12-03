@@ -19,46 +19,57 @@ export function rfqDraft({ mode, incoterm, containers = [], volumeCbm }) {
   return { mode: m, incoterm: incoterm || null, legs: legsForIncoterm(incoterm), containers: m === 'FCL' ? containers : [] };
 }
 
-/* ---------- in ---------- */
+/* ---------- in (from a VendorGate link, or from a customer's API key) ---------- */
+
+/**
+ * Where an enquiry came from: a buyer's VendorGate link, or the public API with a key made for one customer. The same
+ * functions serve both, so an enquiry behaves the same whichever way it arrives.
+ */
+export const originOfLink = (link) => ({ linkId: link.id, customerId: link.customer_id || null, name: link.name, source: link.source || 'vendorgate' });
+export const originOfKey = ({ customerId, keyName }) => ({ linkId: null, customerId, name: keyName, source: 'api' });
+const byOrigin = (o, alias = '') => (o.linkId ? { sql: `${alias}link_id=$1`, val: o.linkId } : { sql: `${alias}link_id IS NULL AND ${alias}requester_id=$1`, val: o.customerId });
 
 /** freight_enquiry.requested: one draft RFQ per enquiry (sent again → unchanged). */
-export async function rfqFromEnquiry(link, buyerRef, fe) {
-  const existing = await one('SELECT id, ref, status FROM rfqs WHERE link_id=$1 AND enquiry_id=$2', [link.id, fe.id]);
+export async function rfqFromEnquiry(origin, buyerRef, fe) {
+  const w = byOrigin(origin);
+  const existing = await one(`SELECT id, ref, status FROM rfqs WHERE ${w.sql} AND enquiry_id=$2`, [w.val, fe.id]);
   if (existing) return { result: 'already received', id: existing.id, ref: existing.ref };
   const c = fe.cargo;
   const draft = rfqDraft({ mode: fe.mode, incoterm: fe.incoterms, containers: c.containers.map((x) => ({ type: x.type, qty: x.count })), volumeCbm: c.volumeCbm });
   const pos = fe.purchaseOrders.map((p) => p.poNumber).join(', ');
   const rfq = await createRfq({
-    ...draft, requester_id: link.customer_id || null, requester_role: 'customer', requester_ref: fe.number,
+    ...draft, requester_id: origin.customerId, requester_role: 'customer', requester_ref: fe.number,
     pol: fe.origin.port || null, pod: fe.destination.port || null,
     pickup_place: [fe.origin.name, fe.origin.city, fe.origin.country].filter(Boolean).join(', ') || null,
     delivery_place: [fe.destination.name, fe.destination.city, fe.destination.country].filter(Boolean).join(', ') || null,
     commodity: c.commodity, hs_code: c.hsCode || null, dangerous_goods: c.dangerousGoods, packages: c.packages, package_type: c.packageType || null,
     gross_weight_kg: c.grossWeightKg, volume_cbm: c.volumeCbm, ready_date: fe.readyDate, deliver_by: fe.deliverBy, deadline: fe.quoteBy,
-    notes: [`Freight enquiry ${fe.number} from ${link.name} (VendorGate)${pos ? ` for purchase order ${pos}` : ''}${fe.requestedBy?.name ? `, asked by ${fe.requestedBy.name}` : ''}.`, fe.notes].filter(Boolean).join('\n'),
+    notes: [`Freight enquiry ${fe.number} from ${origin.name} (${origin.linkId ? 'VendorGate' : 'API'})${pos ? ` for purchase order ${pos}` : ''}${fe.requestedBy?.name ? `, asked by ${fe.requestedBy.name}` : ''}.`, fe.notes].filter(Boolean).join('\n'),
   }, null);
-  await q('UPDATE rfqs SET link_id=$2, enquiry_id=$3, enquiry=$4 WHERE id=$1', [rfq.id, link.id, fe.id,
+  await q('UPDATE rfqs SET link_id=$2, enquiry_id=$3, enquiry=$4 WHERE id=$1', [rfq.id, origin.linkId, fe.id,
     JSON.stringify({ number: fe.number, purchaseOrders: fe.purchaseOrders, requestedBy: fe.requestedBy, quoteBy: fe.quoteBy, status: 'REQUESTED', buyerRef })]);
   // the expected shipments of these orders point at the RFQ
-  for (const p of fe.purchaseOrders) {
+  for (const p of origin.linkId ? fe.purchaseOrders : []) {
     await q("UPDATE shipment_projections SET rfq_id=$4, history=history || $5::jsonb, updated_at=now() WHERE source=$1 AND buyer_ref=$2 AND source_ref=$3 AND rfq_id IS NULL",
-      [link.source || 'vendorgate', buyerRef, p.poErpId, rfq.id, JSON.stringify([{ at: new Date().toISOString(), event: 'freight_enquiry.requested', note: `Freight enquiry ${fe.number} → RFQ ${rfq.ref}` }])]);
+      [origin.source, buyerRef, p.poErpId, rfq.id, JSON.stringify([{ at: new Date().toISOString(), event: 'freight_enquiry.requested', note: `Freight enquiry ${fe.number} → RFQ ${rfq.ref}` }])]);
   }
   return { result: 'rfq created', id: rfq.id, ref: rfq.ref };
 }
 
 /** freight_enquiry.cancelled: the RFQ is closed (its agents are not told automatically). */
-export async function cancelEnquiry(link, fe) {
+export async function cancelEnquiry(origin, fe) {
+  const w = byOrigin(origin);
   const r = await one(`UPDATE rfqs SET status=CASE WHEN status IN ('awarded') THEN status ELSE 'closed' END,
-      enquiry = enquiry || jsonb_build_object('status','CANCELLED','cancelReason',$3::text) WHERE link_id=$1 AND enquiry_id=$2 RETURNING id, ref, status`,
-    [link.id, fe.id, fe.cancelReason || null]);
+      enquiry = enquiry || jsonb_build_object('status','CANCELLED','cancelReason',$3::text) WHERE ${w.sql} AND enquiry_id=$2 RETURNING id, ref, status`,
+    [w.val, fe.id, fe.cancelReason || null]);
   return r ? { result: r.status === 'awarded' ? 'noted (already awarded)' : 'rfq closed', id: r.id } : { result: 'no rfq for this enquiry' };
 }
 
 /** freight_quotation.accepted: the quotation is accepted for the chosen option and the job is opened. */
-export async function acceptFromBuyer(link, fq) {
+export async function acceptFromBuyer(origin, fq) {
+  const w = byOrigin(origin, 'r.');
   const cq = await one(`SELECT cq.* FROM customer_quotes cq JOIN rfqs r ON r.id=cq.rfq_id
-    WHERE cq.ref=$1 AND r.link_id=$2 AND r.enquiry_id=$3`, [fq.number, link.id, fq.enquiryId]);
+    WHERE ${w.sql.replace('$1', '$2')} AND cq.ref=$1 AND r.enquiry_id=$3`, [fq.number, w.val, fq.enquiryId]);
   if (!cq) return { result: 'no such quotation for this enquiry' };
   if (cq.status === 'accepted') {
     const job = await one('SELECT id, ref FROM jobs WHERE customer_quote_id=$1', [cq.id]);
@@ -68,7 +79,7 @@ export async function acceptFromBuyer(link, fq) {
   if (!cq.snapshot?.options?.[fq.option] && fq.option !== 0) return { result: 'no such option' };
   const { acceptQuoteAndOpenJob } = await import('./jobs.js');
   const { job } = await acceptQuoteAndOpenJob(cq.id, { option: fq.option, note: fq.note || undefined }, null);
-  await q('UPDATE customer_quotes SET accepted_by=$2 WHERE id=$1', [cq.id, JSON.stringify({ ...fq.acceptedBy, note: fq.note, via: 'vendorgate' })]);
+  await q('UPDATE customer_quotes SET accepted_by=$2 WHERE id=$1', [cq.id, JSON.stringify({ ...fq.acceptedBy, note: fq.note, via: origin.linkId ? 'vendorgate' : 'api' })]);
   return { result: 'job opened', job: job.ref };
 }
 
@@ -106,7 +117,8 @@ export function quotationData(cq, enquiryId, pdf) {
 /** Send a quotation to the buyer's VendorGate when its RFQ came from an enquiry. Returns true when it was queued. */
 export async function sendQuotationOverLink(cq, pdf) {
   const e = await enquiryOf(cq.rfq_id);
-  if (!e?.link_id) return false;
+  if (!e) return false;
+  if (!e.link_id) return true; // an enquiry through the API: the customer's system reads the quotation there (GET /freight-enquiries/{id})
   const sent = await sendOverLink(e.link_id, 'freight_quotation.sent', quotationData(cq, e.enquiry_id, pdf));
   if (!sent) throw err('This RFQ came from VendorGate, but the link has no reply address. Add it under Administration → Integrations.');
   await q('UPDATE customer_quotes SET sent_to_link_at=now() WHERE id=$1', [cq.id]);

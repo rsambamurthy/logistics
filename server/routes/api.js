@@ -189,7 +189,11 @@ r.post('/shipment-projections/:id/status', h(async (req, res) => res.json(await 
 
 // ---------- integrations: API keys and links from a buyer's VendorGate ----------
 r.get('/integrations', h(async (req, res) => res.json({ keys: await listKeys(req.tenant.id), links: await listLinks(req.tenant.id), base: `${process.env.APP_URL ? appUrl() : `${req.protocol}://${req.get('host')}`}/api/v1` })));
-r.post('/integrations/api-keys', h(async (req, res) => res.status(201).json(await createKey(req.tenant.id, validate(KeyBody, req.body).name, req.user.name || req.user.email))));
+r.post('/integrations/api-keys', h(async (req, res) => {
+  const b = validate(KeyBody, req.body);
+  if (b.customer_id && !(await one('SELECT 1 FROM agents WHERE id=$1 AND is_customer', [b.customer_id]))) return res.status(400).json({ error: 'Choose one of your customers' });
+  res.status(201).json(await createKey(req.tenant.id, b.name, req.user.name || req.user.email, b.customer_id ?? null));
+}));
 r.delete('/integrations/api-keys/:id', h(async (req, res) => { await revokeKey(req.tenant.id, id(req)); res.json({ ok: true }); }));
 r.post('/integrations/links', h(async (req, res) => res.status(201).json(await createLink(req.tenant.id, validate(LinkBody, req.body), req.user.name || req.user.email))));
 r.patch('/integrations/links/:id', h(async (req, res) => res.json(await updateLink(req.tenant.id, id(req), validate(LinkBody.partial().extend({ active: z.boolean().optional() }), req.body)))));

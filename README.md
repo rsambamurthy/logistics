@@ -30,6 +30,7 @@ Quote sourcing and comparison for C&F agents. Send one RFQ to many partner agent
 | `RESEND_API_KEY` | Resend key for account emails (verification, password reset, invites) |
 | `SYSTEM_MAIL_FROM` | Sender for account emails (default `Quayly <no-reply@integratatech.ai>`) |
 | `APP_URL` | Public address used in emailed links (default `https://quayly.integratatech.ai`) |
+| `INTEGRATA_ISSUER`, `INTEGRATA_CLIENT_ID`, `INTEGRATA_CLIENT_SECRET` | Sign in with Integrata (the Integrata account service). Off unless all three are set; register `<APP_URL>/api/auth/integrata/callback` there |
 | `RAZORPAY_WEBHOOK_SECRET` | Secret of the Razorpay webhook pointing to `/api/billing/razorpay/webhook` |
 
 ## Multi-tenancy

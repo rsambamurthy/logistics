@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@integrata/api-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/5e803ee0e64ab99528583df6de5b6bbcf3fcc811",
-    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/40120e9be878ecb46639a86cf10794e0b74b21f3",
+    "@integrata/server-kit": "https://codeload.github.com/rsambamurthy/integrata-platform/tar.gz/9e1ab9096d086fb45fd387087b869622d32f3b33",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "express": "^4.21.0",

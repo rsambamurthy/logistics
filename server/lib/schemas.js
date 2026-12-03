@@ -22,6 +22,7 @@ export const EditUser = z.object({ email: email.optional(), name: text(120).opti
 export const RoleBody = z.object({ name: text(60).min(1, 'Give the role a name'), description: optText(300), permissions: z.array(z.string().max(60)).max(200).default([]) });
 
 export const SecurityBody = z.object({ require_mfa: z.boolean() });
+export const IntegrataBody = z.object({ password_login: z.enum(['everyone', 'admins', 'off']) });
 export const DisableMfaBody = z.object({ password: z.string().max(200), code: z.string().trim().max(20) });
 
 export const MailboxBody = z.object({

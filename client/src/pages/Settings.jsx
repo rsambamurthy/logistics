@@ -70,7 +70,7 @@ export default function Settings({ user }) {
         {current.key === 'tenants' && user.platform_admin && <Tenants />}
         {current.key === 'plans' && user.platform_admin && <Plans />}
         {current.key === 'customers' && <Customers />}
-        {current.key === 'users' && <><PageHeader title="Users" /><Users admin me={user} /><SignInSecurity /></>}
+        {current.key === 'users' && <><PageHeader title="Users" /><Users admin me={user} /><SignInSecurity /><IntegrataSignIn /></>}
         {current.key === 'roles' && <Roles />}
         {current.key === 'import-history' && <HistoryImport />}
         {current.key === 'integrations' && <Integrations />}
@@ -316,6 +316,42 @@ function SignInSecurity() {
       <Check label="Everyone must use two-factor authentication (a code from an authenticator app)" checked={on}
         onChange={(v) => !busy && run('sec', async () => s.setData(await api.put('/settings/security', { require_mfa: v })), v ? 'Two-factor authentication is now required' : 'Two-factor authentication is now optional')} />
       <p className="small muted">When required, anyone who hasn't set it up is asked to do so at their next click, before they can continue. Each person can also turn it on for themselves from My account (click your name at the top).</p>
+    </Card>
+  );
+}
+
+/** Sign in with Integrata: one Integrata account for every Integrata product (the workspace is linked to the company). */
+function IntegrataSignIn() {
+  const v = useLoad(() => api.get('/settings/integrata').catch(() => null));
+  const [busy, run] = useAction();
+  const params = new URLSearchParams(location.search);
+  const d = v.data;
+  if (!d?.available) return null;
+  const linkedNote = params.get('integrata') === 'linked';
+  const linkError = params.get('integrataError');
+  return (
+    <Card title="Sign in with Integrata">
+      <p className="small muted">One Integrata account signs your team in to every Integrata product your company uses (Quayly, VendorGate…), with two-step sign-in managed once. People are still added and given roles here; Integrata only confirms who they are.</p>
+      {linkedNote && !linkError && <div className="alert alert-success">Linked. Your team can now use “Sign in with Integrata”.</div>}
+      {linkError && <div className="alert alert-error">{linkError}</div>}
+      {!d.linked ? (
+        <>
+          <p className="small">Link this workspace to your company on Integrata. You’ll sign in at Integrata as an owner or administrator of the company.</p>
+          <a className="btn btn-primary" href="/api/auth/integrata/link">Link to my Integrata company</a>
+        </>
+      ) : (
+        <>
+          <p className="small">Linked to <strong>{d.company}</strong>{d.linked_by ? ` by ${d.linked_by}` : ''}{d.linked_at ? ` on ${fmtDateTime(d.linked_at)}` : ''}. {d.linked_people} {d.linked_people === 1 ? 'person has' : 'people have'} signed in with Integrata so far.</p>
+          <Field label="Quayly passwords">
+            <Select value={d.password_login} disabled={!!busy} options={[
+              { value: 'everyone', label: 'Everyone may still use a password' },
+              { value: 'admins', label: 'Only administrators (break-glass)' },
+              { value: 'off', label: 'Nobody — Integrata only' },
+            ]} onChange={(e) => run('pw', async () => v.setData(await api.put('/settings/integrata', { password_login: e.target.value })), 'Saved')} />
+          </Field>
+          <div className="btn-row"><Button variant="danger-ghost" small disabled={!!busy} onClick={() => confirm(`Unlink ${d.company}? Your team signs in with their Quayly password again.`) && run('unlink', async () => v.setData(await api.del('/settings/integrata')), 'Unlinked')}>Unlink</Button></div>
+        </>
+      )}
     </Card>
   );
 }

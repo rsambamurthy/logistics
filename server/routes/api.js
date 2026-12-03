@@ -45,9 +45,10 @@ import platform from './platform.js';
 import { log } from '../lib/log.js';
 import { appUrl } from '../services/systemMail.js';
 import { validate, z } from '@integrata/server-kit';
-import { ProjectionList, ProjectionStatus, KeyBody, LinkBody, LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
+import { ProjectionList, ProjectionStatus, KeyBody, LinkBody, LoginBody, CodeBody, SignupBody, ForgotBody, TokenBody, ResetBody, NewUser, EditUser, RoleBody, SecurityBody, IntegrataBody, DisableMfaBody, MailboxBody } from '../lib/schemas.js';
 import { listProjections, expectedCount, expectedInUse, getProjection, rfqFromProjection, setStatus as setProjectionStatus } from '../services/projections.js';
 import { listKeys, createKey, revokeKey, listLinks, createLink, updateLink, newLinkSecret, deleteLink } from '../services/apiAccess.js';
+import { integrataView, saveIntegrata, unlinkWorkspace } from '../services/integrata.js';
 import { securityView, startSetup, enable as enableMfa, disable as disableMfa, resetFor as resetMfa, saveSecurity } from '../services/mfa.js';
 
 const r = express.Router();
@@ -173,6 +174,14 @@ r.post('/account/mfa/enable', mfaLimit, h(async (req, res) => {
 }));
 r.post('/account/mfa/disable', mfaLimit, h(async (req, res) => { await disableMfa(req.user, validate(DisableMfaBody, req.body)); res.json(await securityView(req.user.id)); }));
 r.put('/settings/security', h(async (req, res) => { await saveSecurity(validate(SecurityBody, req.body)); res.json(await getAllPublic()); }));
+// Administration > Sign-in > Sign in with Integrata (services/integrata.js)
+r.get('/settings/integrata', h(async (req, res) => res.json(await integrataView(req.tenant))));
+r.put('/settings/integrata', h(async (req, res) => res.json(await saveIntegrata(req.tenant, req.user, validate(IntegrataBody, req.body), req.ip))));
+r.delete('/settings/integrata', h(async (req, res) => {
+  if (!req.tenant.integrata_org_id) return res.status(400).json({ error: 'This workspace is not linked to Integrata.' });
+  await unlinkWorkspace(req.tenant, req.user, req.ip);
+  res.json(await integrataView(await getTenant(req.tenant.id, { fresh: true })));
+}));
 
 // ---------- expected shipments (purchase orders from buyers' VendorGate or the API) ----------
 r.get('/shipment-projections', h(async (req, res) => {

@@ -129,5 +129,24 @@ export const MODES = [
   { code: 'LCL', name: 'Sea LCL' },
   { code: 'AIR', name: 'Air' },
 ];
+/** Cargo types a rate can be limited to (air rates in particular differ by type). Blank on a card = any cargo. */
+export const CARGO_TYPES = [
+  { code: 'GEN', name: 'General cargo' },
+  { code: 'DG', name: 'Dangerous goods' },
+  { code: 'PER', name: 'Perishable' },
+  { code: 'PHARMA', name: 'Pharma / temperature controlled' },
+  { code: 'VAL', name: 'Valuable' },
+];
+export const CARGO_TYPE_CODES = CARGO_TYPES.map((c) => c.code);
+/** The RFQ's cargo type: the DG tick wins, then the chosen type, else general cargo. */
+const CARGO_WORDS = { GEN: ['gen', 'general', 'gcr', 'non-dg', 'non dg', 'normal'], DG: ['dg', 'dgr', 'dangerous', 'hazardous', 'haz'], PER: ['per', 'perishable', 'perishables', 'fresh'], PHARMA: ['pharma', 'pharmaceutical', 'pil', 'temperature', 'cool'], VAL: ['val', 'valuable', 'valuables'] };
+/** A cargo type code from a code or words ("Non-DG", "perishable"); null when blank or not recognised (= any cargo). */
+export function normaliseCargoType(v) {
+  const t = String(v || '').trim().toLowerCase();
+  if (!t) return null;
+  if (CARGO_TYPE_CODES.includes(t.toUpperCase())) return t.toUpperCase();
+  return Object.keys(CARGO_WORDS).find((k) => CARGO_WORDS[k].some((w) => t === w || t.startsWith(`${w} `))) || null;
+}
+export const rfqCargoType = (rfq) => (rfq.dangerous_goods ? 'DG' : CARGO_TYPE_CODES.includes(rfq.cargo_type) ? rfq.cargo_type : 'GEN');
 export const INCOTERMS = ['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 export const CURRENCIES = ['INR', 'USD', 'HKD', 'EUR', 'CNY', 'SGD', 'AED', 'GBP'];

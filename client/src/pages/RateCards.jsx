@@ -66,7 +66,7 @@ export default function RateCards() {
               { label: 'Leg', render: (c) => meta.legName(c.leg) },
               { key: 'mode', label: 'Mode', render: (c) => c.mode || 'Any' },
               { label: 'Lane', render: (c) => <span className="small">{c.origin || 'Any'}{single(c.leg) ? '' : ` → ${c.destination || 'Any'}`}</span> },
-              { key: 'carrier', label: 'Carrier' },
+              { label: 'Carrier', render: (c) => <>{c.carrier}{c.routing && <span className="muted small"> · {c.routing}</span>}{c.cargo_type && <> <Badge>{c.cargo_type}</Badge></>}</> },
               { label: 'Valid', render: (c) => <span className="small">{fmtDate(c.valid_from)} – {fmtDate(c.valid_to)}</span> },
               { key: 'line_count', label: 'Charges', align: 'center' },
               { label: 'Status', render: status },
@@ -106,6 +106,8 @@ function CardModal({ card, vendors, onClose, onDone }) {
         { key: 'origin', label: from, hint: 'Names or codes, comma separated (e.g. "Chennai, INMAA"). Blank = any.' },
         ...(to ? [{ key: 'destination', label: to, hint: 'Blank = any' }] : []),
         { key: 'carrier', label: 'Carrier / line' },
+        { key: 'routing', label: 'Routing', placeholder: 'e.g. Direct, Via SIN' },
+        { key: 'cargo_type', label: 'Cargo type', type: 'select', placeholder: 'Any cargo', options: meta.cargoOptions },
         { key: 'valid_from', label: 'Valid from', type: 'date' },
         { key: 'valid_to', label: 'Valid to', type: 'date' },
         { key: 'transit_days', label: 'Transit days', type: 'number' },
@@ -121,7 +123,7 @@ function CardModal({ card, vendors, onClose, onDone }) {
           newLine={() => ({ charge_code: c.leg === 'freight' ? (c.mode === 'AIR' ? 'AFR' : 'OFR') : 'OTHER', basis: c.mode === 'AIR' ? 'per_kg' : 'per_container', currency: 'USD', rate: '' })}
         />
       </Field>
-      <p className="muted small">Lines with a container type only apply when the RFQ has that container; lines with a package type only when the cargo is packed that way (per package = number of packages). Weight breaks use chargeable kg (per kg) or cbm (per cbm); the minimum replaces the amount when it is lower.</p>
+      <p className="muted small">Lines with a container type only apply when the RFQ has that container; lines with a package type only when the cargo is packed that way (per package = number of packages). Weight breaks (one line per break, from–to) use chargeable kg (per kg) or cbm (per cbm): the highest break reached applies, or a higher break when that works out cheaper; the minimum replaces the amount when it is lower.</p>
     </Modal>
   );
 }
@@ -211,7 +213,7 @@ export function RateCardPreview({ card: c, checked, onCheck, current }) {
           : c.follows_name ? <Badge color="blue">{`new card from ${c.valid_from}; ${c.follows_name} stays in use until then`}</Badge>
           : c.match_id === null ? <Badge color="blue">new card</Badge> : null}
       </label>
-      <div className="small muted">{meta.legName(c.leg)} · {c.mode || 'Any mode'} · {c.origin || 'Any'}{c.destination ? ` → ${c.destination}` : ''}{c.carrier ? ` · ${c.carrier}` : ''} · valid {c.valid_from || '?'} – {c.valid_to || '?'}
+      <div className="small muted">{meta.legName(c.leg)} · {c.mode || 'Any mode'} · {c.origin || 'Any'}{c.destination ? ` → ${c.destination}` : ''}{c.carrier ? ` · ${c.carrier}` : ''}{c.routing ? ` ${c.routing}` : ''}{c.cargo_type ? ` · ${c.cargo_type} only` : ''} · valid {c.valid_from || '?'} – {c.valid_to || '?'}
         {current && <> (now {fmtDate(current.valid_from)} – {fmtDate(current.valid_to)})</>}</div>
       <table className="table compact">
         <thead><tr><th>Charge</th><th>Basis</th><th>Container / package / break</th>{current && <th style={{ textAlign: 'right' }}>Now</th>}<th style={{ textAlign: 'right' }}>{current ? 'New' : 'Rate'}</th></tr></thead>

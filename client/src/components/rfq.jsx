@@ -82,6 +82,7 @@ export function ShipmentForm({ value, onChange, parties = [], mailboxes = [] }) 
         <Field label="Their reference">{inp('requester_ref', { placeholder: 'Their enquiry / job no.' })}</Field>
         <Field label="Mode"><Select options={meta.modes.map((m) => ({ value: m.code, label: m.name }))} value={value.mode} onChange={(e) => set('mode', e.target.value)} /></Field>
         <Field label="Incoterm"><Select options={meta.incoterms} placeholder="—" value={value.incoterm} onChange={(e) => set('incoterm', e.target.value)} /></Field>
+        <Field label="Cargo type" hint="Rate cards limited to a cargo type only apply to it"><Select options={meta.cargoOptions} placeholder="General cargo" value={value.dangerous_goods ? 'DG' : value.cargo_type || ''} onChange={(e) => onChange({ ...value, cargo_type: e.target.value || null, dangerous_goods: e.target.value === 'DG' })} /></Field>
         <Field label="Send from mailbox">
           <Select options={mailboxes.filter((m) => m.active).map((m) => ({ value: m.id, label: `${m.label} <${m.from_email}>` }))} placeholder="Default mailbox" value={value.mailbox_id} onChange={(e) => set('mailbox_id', e.target.value ? Number(e.target.value) : '')} />
         </Field>
@@ -110,7 +111,7 @@ export function ShipmentForm({ value, onChange, parties = [], mailboxes = [] }) 
         </Field>
         <Field label="Dangerous goods">
           <div className="row gap-sm">
-            <Check label="DG" checked={value.dangerous_goods} onChange={(v) => set('dangerous_goods', v)} />
+            <Check label="DG" checked={value.dangerous_goods} onChange={(v) => onChange({ ...value, dangerous_goods: v, cargo_type: v ? 'DG' : value.cargo_type === 'DG' ? null : value.cargo_type })} />
             {value.dangerous_goods && <><Input placeholder="Class" style={{ width: 70 }} value={value.dg_class} onChange={(e) => set('dg_class', e.target.value)} /><Input placeholder="UN no." style={{ width: 90 }} value={value.un_number} onChange={(e) => set('un_number', e.target.value)} /></>}
           </div>
         </Field>
@@ -239,7 +240,7 @@ export function ChargeLinesTable({ lines, onChange, legs, opts = {}, newLine }) 
                 {opts.packages && <td><Select style={{ minWidth: 96 }} options={meta.packageTypes || []} placeholder="Any" value={l.package_type || ''} onChange={(e) => setLine(i, 'package_type', e.target.value || null)} /></td>}
                 <td><Select style={{ minWidth: 78 }} options={meta.currencies.includes(l.currency) ? meta.currencies : [...meta.currencies, l.currency]} value={l.currency} onChange={(e) => setLine(i, 'currency', e.target.value)} /></td>
                 <td>{numIn(i, 'rate', 100)}</td>
-                {opts.breaks && <><td>{numIn(i, 'qty_from', 70, '—')}</td><td>{numIn(i, 'qty_to', 70, '—')}</td><td>{numIn(i, 'min_amount', 80, '—')}</td></>}
+                {opts.breaks && <><td>{numIn(i, 'qty_from', 88, '—')}</td><td>{numIn(i, 'qty_to', 88, '—')}</td><td>{numIn(i, 'min_amount', 80, '—')}</td></>}
                 {opts.qty && <td>{numIn(i, 'qty', 70, 'auto')}</td>}
                 <td>
                   {low(l) && <span title="AI was unsure" className="warn-dot">!</span>}

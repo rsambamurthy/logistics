@@ -1,6 +1,6 @@
 // AI agents: read partner-agent replies and customer enquiries into structured data.
 import { getAiKey, getSetting } from './settings.js';
-import { LEG_CODES, BASIS_CODES, CHARGE_CODES, CURRENCIES, CONTAINER_TYPES, INCOTERMS, normaliseCharge, normaliseBasis, legName, PACKAGE_TYPES, normalisePackage } from '../engines/charges.js';
+import { LEG_CODES, BASIS_CODES, CHARGE_CODES, CURRENCIES, CONTAINER_TYPES, INCOTERMS, normaliseCharge, normaliseBasis, legName, PACKAGE_TYPES, normalisePackage, CARGO_TYPE_CODES, normaliseCargoType } from '../engines/charges.js';
 import { log } from '../lib/log.js';
 
 const API_URL = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1/messages';
@@ -163,6 +163,7 @@ const ENQUIRY_TOOL = {
       pickup_place: { type: 'string', description: 'Door pickup location if the customer wants pickup' },
       delivery_place: { type: 'string', description: 'Door delivery location if requested' },
       incoterm: { type: 'string', enum: INCOTERMS },
+      cargo_type: { type: 'string', enum: CARGO_TYPE_CODES, description: 'GEN unless the cargo is dangerous (DG), perishable (PER), pharma / temperature controlled (PHARMA) or valuable (VAL)' },
       commodity: { type: 'string' },
       containers: { type: 'array', items: { type: 'object', properties: { type: { type: 'string', enum: CONTAINER_TYPES }, qty: { type: 'integer' } }, required: ['type', 'qty'] } },
       packages: { type: 'integer' },
@@ -235,6 +236,8 @@ const RATESHEET_TOOL = {
             origin: { type: 'string', description: 'Port/airport/place names and codes, comma separated, e.g. "Chennai, INMAA"' },
             destination: { type: 'string' },
             carrier: { type: 'string' },
+            routing: { type: 'string', description: 'e.g. "Direct", "Via SIN"' },
+            cargo_type: { type: 'string', enum: CARGO_TYPE_CODES, description: 'Only when the rate is limited to one cargo type, e.g. "non-DG cargo only" = GEN. Omit when it applies to any cargo.' },
             valid_from: { type: 'string', description: 'YYYY-MM-DD' },
             valid_to: { type: 'string', description: 'YYYY-MM-DD' },
             transit_days: { type: 'integer' },
@@ -274,7 +277,10 @@ export async function readRateSheet({ blocks, hint }) {
 - Each card = one leg (pickup, export_customs, origin_charges, freight, destination_charges, import_customs, delivery) for one lane and mode.
 - Ocean rates per container type go as separate lines with equipment set (20GP, 40GP, 40HC...). Surcharges that apply to every container have no equipment.
 - Rates per pallet, carton, crate, drum etc. use basis per_package with package_type set.
-- Air rates with weight breaks: one line per break with qty_from/qty_to in kg and basis per_kg; minimum charge in min_amount.
+- Air rates with weight breaks: one line per break with basis per_kg, qty_from = the break (45, 100, 300...) and qty_to = the next break (the last break ends where the sheet stops quoting, e.g. "spot rates above 2000 kg" = 2000; otherwise leave it empty). Skip breaks marked NA. Put the minimum ("M", "Min") in min_amount of every break line of that charge.
+- One card per carrier + routing + lane; a destination cell such as "CCU/HYD/AMD" can stay as written. Put routing (Direct / Via SIN) and frequency in routing and notes.
+- Per-kg surcharges such as X-ray / security (SSC) or fuel (FSC) are their own lines, with their minimum. Extra per-kg charges for pallets get package_type Pallet.
+- Conditions (non-DG only, surcharges at actuals, forklift above a weight, exclusions) go in notes; "non-DG only" also sets cargo_type GEN.
 - Local charges (THC, documentation, BL fee, seal) belong to origin_charges or destination_charges.
 - Use the sheet's validity dates. Do not invent rates. Use charge code OTHER when nothing fits.
 Standard charge codes:
@@ -292,6 +298,8 @@ Today: ${new Date().toISOString().slice(0, 10)}`;
       origin: c.origin || null,
       destination: c.destination || null,
       carrier: c.carrier || null,
+      routing: c.routing || null,
+      cargo_type: normaliseCargoType(c.cargo_type),
       valid_from: valid(c.valid_from),
       valid_to: valid(c.valid_to),
       transit_days: Number.isInteger(c.transit_days) ? c.transit_days : null,

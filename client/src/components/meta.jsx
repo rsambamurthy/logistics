@@ -14,6 +14,7 @@ export function MetaProvider({ children }) {
     basisName: (c) => meta.bases.find((b) => b.code === c)?.name || c,
     chargeName: (c) => meta.charges.find((x) => x.code === c)?.name || c,
     legOptions: meta.legs.map((l) => ({ value: l.code, label: l.name })),
+    cargoOptions: (meta.cargoTypes || []).map((t) => ({ value: t.code, label: t.name })),
     basisOptions: meta.bases.map((b) => ({ value: b.code, label: b.name })),
     chargeOptions: meta.charges.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` })),
   };

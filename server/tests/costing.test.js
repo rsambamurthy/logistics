@@ -109,3 +109,59 @@ test('per-package charges follow the shipment package type', async () => {
   assert.equal(qtyFor('per_package', { packages: 6 }), 6);
   assert.deepEqual(cardLines(card, { mode: 'LCL', packages: 6 }).map((l) => l.charge_code), ['DOC']);
 });
+
+test('air weight breaks: the break reached, a cheaper higher break, minimum, spot cap', async () => {
+  const { cardLines, pickBreak } = await import('../engines/ratecards.js');
+  // CCPL HKG-MAA, SQ via SIN (HKD): +45 NA, Min 190, spot above 2000 kg
+  const card = { leg: 'freight', lines: [
+    { charge_code: 'AFR', basis: 'per_kg', rate: 15.5, currency: 'HKD', qty_from: 100, qty_to: 300, min_amount: 190 },
+    { charge_code: 'AFR', basis: 'per_kg', rate: 15.25, currency: 'HKD', qty_from: 300, qty_to: 500, min_amount: 190 },
+    { charge_code: 'AFR', basis: 'per_kg', rate: 15, currency: 'HKD', qty_from: 500, qty_to: 1000, min_amount: 190 },
+    { charge_code: 'AFR', basis: 'per_kg', rate: 14.9, currency: 'HKD', qty_from: 1000, qty_to: 2000, min_amount: 190 },
+    { charge_code: 'SSC', basis: 'per_kg', rate: 0.8, currency: 'HKD', min_amount: 30 },
+    { charge_code: 'OTHER', description: 'Pallet surcharge', basis: 'per_kg', rate: 2, currency: 'HKD', package_type: 'Pallet' },
+  ] };
+  const at = (kg, extra = {}) => cardLines(card, { mode: 'AIR', gross_weight_kg: kg, volume_cbm: 0.01, ...extra });
+  const afr = (kg) => at(kg).filter((l) => l.charge_code === 'AFR');
+  // exactly on a break: one line, that break's rate (was charged twice)
+  assert.deepEqual(afr(300).map((l) => l.rate), [15.25]);
+  assert.deepEqual(afr(1000).map((l) => l.rate), [14.9]);
+  assert.deepEqual(afr(250).map((l) => l.rate), [15.5]);
+  // 296 kg: 300 kg x 15.25 (4575) is cheaper than 296 x 15.5 (4588)
+  const [l296] = afr(296);
+  assert.equal(l296.rate, 15.25);
+  assert.equal(l296.qty, 300);
+  // 990 kg: 990 x 15 (14850) beats 1000 x 14.9 (14900)
+  assert.deepEqual(afr(990).map((l) => [l.rate, l.qty]), [[15, null]]);
+  // below the lowest break: lowest break's rate, flagged; tiny shipments pay the minimum
+  const [l60] = afr(60);
+  assert.equal(l60.rate, 15.5);
+  assert.match(l60.description, /below the lowest break/);
+  assert.deepEqual(afr(10).map((l) => [l.basis, l.rate]), [['per_shipment', 190]]);
+  // above the last break: spot, no air freight line; surcharges still listed
+  assert.deepEqual(at(2500).map((l) => l.charge_code), ['SSC']);
+  // pallets add the pallet surcharge
+  assert.ok(at(250, { package_type: 'Pallet' }).some((l) => l.description === 'Pallet surcharge'));
+  assert.equal(pickBreak([{ charge_code: 'AFR', basis: 'per_kg', rate: 2, currency: 'USD', qty_from: 0, qty_to: 100 }], 150), null);
+});
+
+test('rate cards limited to a cargo type', async () => {
+  const { cardMatches } = await import('../engines/ratecards.js');
+  const { rfqCargoType, normaliseCargoType } = await import('../engines/charges.js');
+  const rfq = { mode: 'AIR', legs: ['freight'], pol: 'HKG', pod: 'Chennai MAA' };
+  const card = { active: true, leg: 'freight', mode: 'AIR', origin: 'HKG', destination: 'MAA, CCU/HYD/AMD', cargo_type: 'GEN' };
+  assert.ok(cardMatches(card, rfq));
+  assert.ok(!cardMatches(card, { ...rfq, dangerous_goods: true }));
+  assert.ok(!cardMatches(card, { ...rfq, cargo_type: 'PER' }));
+  assert.ok(cardMatches({ ...card, cargo_type: null }, { ...rfq, dangerous_goods: true }));
+  assert.ok(cardMatches(card, { ...rfq, pod: 'Hyderabad HYD' }));
+  assert.equal(rfqCargoType({ dangerous_goods: true, cargo_type: 'PER' }), 'DG');
+  assert.equal(normaliseCargoType('Non-DG'), 'GEN');
+  assert.equal(normaliseCargoType('perishable'), 'PER');
+  assert.equal(normaliseCargoType('whatever'), null);
+});
+
+test('rate card template rows match the columns', async () => {
+  const { TEMPLATE_COLUMNS } = await import('../services/rateCards.js');
+  assert.ok(TEMPLATE_COLUMNS.includes('routing') && TEMPLATE_COLUMNS.includes('cargo_type'));
+});

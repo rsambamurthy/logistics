@@ -189,3 +189,6 @@ export function ReadOnly({ when, note = "View only — your role can't change th
 
 /** File types the AI can read from emails and uploads (keep in step with server/services/extract.js). */
 export const READABLE_FILES = '.pdf,.xlsx,.xls,.csv,.ods,.docx,.txt,.png,.jpg,.jpeg,.gif,.webp';
+
+/** A charge line's rate as shown: a percentage for percentage bases (CC fee 2%), otherwise money. */
+export const rateText = (l) => (String(l.basis || '').startsWith('pct_') ? `${Number(l.rate)}%` : money(l.rate, l.currency));

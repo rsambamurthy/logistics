@@ -13,7 +13,10 @@ import { invitesDueToChase } from './replyForecast.js';
 import { bestCombination } from '../engines/planning.js';
 import { log } from '../lib/log.js';
 
-const RFQ_FIELDS = ['requester_id', 'requester_role', 'requester_ref', 'source_email_id', 'parent_rfq_id', 'hs_code', 'dangerous_goods', 'dg_class', 'un_number', 'reefer_temp', 'dimensions', 'cargo_value', 'cargo_value_currency', 'stackable', 'mailbox_id', 'mode', 'pol', 'pod', 'pickup_place', 'delivery_place', 'incoterm', 'cargo_type', 'commodity', 'containers', 'packages', 'package_type', 'gross_weight_kg', 'volume_cbm', 'ready_date', 'deliver_by', 'deadline', 'notes', 'legs'];
+const RFQ_FIELDS = ['requester_id', 'requester_role', 'requester_ref', 'source_email_id', 'parent_rfq_id', 'hs_code', 'dangerous_goods', 'dg_class', 'un_number', 'reefer_temp', 'dimensions', 'cargo_value', 'cargo_value_currency', 'stackable', 'mailbox_id', 'mode', 'pol', 'pod', 'pickup_place', 'delivery_place', 'incoterm', 'cargo_type', 'commodity', 'containers', 'packages', 'package_type', 'gross_weight_kg', 'volume_cbm', 'ready_date', 'deliver_by', 'deadline', 'notes', 'legs', 'port_options'];
+/** Other ports / airports the AI suggested for a city-only enquiry: { pol: [...], pod: [...] } or null. */
+export const portOptions = (p) => (p?.pol_options?.length || p?.pod_options?.length ? { pol: p.pol_options || [], pod: p.pod_options || [] } : p?.port_options || null);
+const asJson = (f, v) => (f === 'containers' ? JSON.stringify(v || []) : f === 'port_options' ? (v ? JSON.stringify(v) : null) : undefined);
 
 function clean(v) {
   return v === '' || v === undefined ? null : v;
@@ -30,7 +33,7 @@ export async function createRfq(dataIn, userId) {
   const ref = await nextRef();
   // only fields that were given, so column defaults apply to the rest
   const fields = RFQ_FIELDS.filter((f) => data[f] !== undefined && !(data[f] === null && ['dangerous_goods', 'requester_role'].includes(f)));
-  const vals = fields.map((f) => (f === 'containers' ? JSON.stringify(data.containers || []) : clean(data[f])));
+  const vals = fields.map((f) => asJson(f, data[f]) ?? clean(data[f]));
   const rfq = await one(
     `INSERT INTO rfqs(ref,${fields.join(',')},created_by) VALUES($1,${fields.map((_, i) => `$${i + 2}`).join(',')},$${fields.length + 2}) RETURNING *`,
     [ref, ...vals, userId || null]
@@ -57,7 +60,7 @@ export async function updateRfq(id, data) {
   const vals = [];
   for (const f of RFQ_FIELDS) {
     if (f in data) {
-      vals.push(f === 'containers' ? JSON.stringify(data[f] || []) : clean(data[f]));
+      vals.push(asJson(f, data[f]) ?? clean(data[f]));
       sets.push(`${f}=$${vals.length}`);
     }
   }

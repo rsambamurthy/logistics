@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { RateCardRenewals } from '../components/planning.jsx';
 import { useCan } from '../components/session.js';
-import { PageHeader, Card, Table, Button, Modal, FormGrid, Field, Select, Badge, Loading, ErrorBox, useLoad, useAction, fmtDate, money, READABLE_FILES } from '../components/ui.jsx';
+import { PageHeader, Card, Table, Button, Modal, FormGrid, Field, Select, Badge, Loading, ErrorBox, useLoad, useAction, fmtDate, money, READABLE_FILES, rateText } from '../components/ui.jsx';
 import { ChargeLinesTable } from '../components/rfq.jsx';
 
 const PLACE_HINT = {
@@ -107,6 +107,7 @@ function CardModal({ card, vendors, onClose, onDone }) {
         ...(to ? [{ key: 'destination', label: to, hint: 'Blank = any' }] : []),
         { key: 'carrier', label: 'Carrier / line' },
         { key: 'routing', label: 'Routing', placeholder: 'e.g. Direct, Via SIN' },
+        { key: 'incoterm', label: 'Incoterm', placeholder: 'Any', hint: 'For origin charges that depend on the terms, e.g. EXW or FCA. An EXW card covers pickup, export clearance and origin handling.' },
         { key: 'cargo_type', label: 'Cargo type', type: 'select', placeholder: 'Any cargo', options: meta.cargoOptions },
         { key: 'valid_from', label: 'Valid from', type: 'date' },
         { key: 'valid_to', label: 'Valid to', type: 'date' },
@@ -213,7 +214,7 @@ export function RateCardPreview({ card: c, checked, onCheck, current }) {
           : c.follows_name ? <Badge color="blue">{`new card from ${c.valid_from}; ${c.follows_name} stays in use until then`}</Badge>
           : c.match_id === null ? <Badge color="blue">new card</Badge> : null}
       </label>
-      <div className="small muted">{meta.legName(c.leg)} · {c.mode || 'Any mode'} · {c.origin || 'Any'}{c.destination ? ` → ${c.destination}` : ''}{c.carrier ? ` · ${c.carrier}` : ''}{c.routing ? ` ${c.routing}` : ''}{c.cargo_type ? ` · ${c.cargo_type} only` : ''} · valid {c.valid_from || '?'} – {c.valid_to || '?'}
+      <div className="small muted">{meta.legName(c.leg)} · {c.mode || 'Any mode'} · {c.origin || 'Any'}{c.destination ? ` → ${c.destination}` : ''}{c.carrier ? ` · ${c.carrier}` : ''}{c.routing ? ` ${c.routing}` : ''}{c.cargo_type ? ` · ${c.cargo_type} only` : ''}{c.incoterm ? ` · ${c.incoterm}` : ''} · valid {c.valid_from || '?'} – {c.valid_to || '?'}
         {current && <> (now {fmtDate(current.valid_from)} – {fmtDate(current.valid_to)})</>}</div>
       <table className="table compact">
         <thead><tr><th>Charge</th><th>Basis</th><th>Container / package / break</th>{current && <th style={{ textAlign: 'right' }}>Now</th>}<th style={{ textAlign: 'right' }}>{current ? 'New' : 'Rate'}</th></tr></thead>
@@ -224,7 +225,7 @@ export function RateCardPreview({ card: c, checked, onCheck, current }) {
             <tr key={j}><td>{l.description || meta.chargeName(l.charge_code)} <span className="muted small">{l.charge_code}</span></td><td>{meta.basisName(l.basis)}</td>
               <td className="small">{[l.equipment, l.package_type].filter(Boolean).join(' · ')}{l.qty_from !== null || l.qty_to !== null ? ` ${l.qty_from ?? 0}–${l.qty_to ?? '∞'}` : ''}{l.min_amount ? ` min ${l.min_amount}` : ''}</td>
               {current && <td style={{ textAlign: 'right' }} className="muted">{was ? money(was.rate, was.currency) : '—'}</td>}
-              <td style={{ textAlign: 'right' }}>{changed ? <b>{money(l.rate, l.currency)}</b> : money(l.rate, l.currency)}</td></tr>
+              <td style={{ textAlign: 'right' }}>{changed ? <b>{rateText(l)}</b> : rateText(l)}</td></tr>
           );
         })}</tbody>
       </table>

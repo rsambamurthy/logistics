@@ -3,12 +3,12 @@ import { writeWorkbook } from '@integrata/server-kit';
 import { sheetRows, normaliseRows, toDate, num } from '../lib/sheets.js';
 import { q, one, tx } from '../db.js';
 import { priceFromCards, legPlaces } from '../engines/ratecards.js';
-import { LEG_CODES, BASIS_CODES, CHARGE_CODES, normaliseCharge, normaliseBasis, legName, MODES, normalisePackage, PACKAGE_TYPES, CARGO_TYPES, normaliseCargoType } from '../engines/charges.js';
+import { LEG_CODES, BASIS_CODES, CHARGE_CODES, normaliseCharge, normaliseBasis, legName, MODES, normalisePackage, PACKAGE_TYPES, CARGO_TYPES, normaliseCargoType, cardIncoterms, INCOTERMS } from '../engines/charges.js';
 import { getFx, getSetting } from './settings.js';
 import { saveQuote } from './replies.js';
 import { systemInvite, ownParty } from './rfq.js';
 
-const CARD_FIELDS = ['name', 'vendor_id', 'leg', 'mode', 'origin', 'destination', 'carrier', 'routing', 'cargo_type', 'valid_from', 'valid_to', 'transit_days', 'free_days', 'notes', 'active', 'source', 'source_quote_id'];
+const CARD_FIELDS = ['name', 'vendor_id', 'leg', 'mode', 'origin', 'destination', 'carrier', 'routing', 'cargo_type', 'incoterm', 'valid_from', 'valid_to', 'transit_days', 'free_days', 'notes', 'active', 'source', 'source_quote_id'];
 const blank = (v) => (v === '' || v === undefined ? null : v);
 
 export async function listCards({ leg, vendor, status, source } = {}) {
@@ -48,7 +48,7 @@ function validate(card) {
 export async function saveCard(data, t) {
   validate(data);
   const run = async (db) => {
-    const vals = CARD_FIELDS.map((f) => (f === 'active' ? data.active !== false : f === 'source' ? data.source || 'manual' : f === 'cargo_type' ? normaliseCargoType(data.cargo_type) : blank(data[f])));
+    const vals = CARD_FIELDS.map((f) => (f === 'active' ? data.active !== false : f === 'source' ? data.source || 'manual' : f === 'cargo_type' ? normaliseCargoType(data.cargo_type) : f === 'incoterm' ? cardIncoterms(data.incoterm).filter((t) => INCOTERMS.includes(t)).join(', ') || null : blank(data[f])));
     let card;
     if (data.id) {
       card = await db.one(`UPDATE rate_cards SET ${CARD_FIELDS.map((f, i) => `${f}=$${i + 1}`).join(',')}, updated_at=now() WHERE id=$${CARD_FIELDS.length + 1} RETURNING *`, [...vals, data.id]);
@@ -125,32 +125,41 @@ export async function applyRateCards(rfqId) {
       transit_days: freight?.transit_days ?? null,
       free_days: freight?.free_days ?? null,
       carrier: [freight?.carrier, freight?.routing].filter(Boolean).join(' · ') || null,
-      remarks: `From rate cards: ${legs.map((x) => x.card.name).join(', ')}`,
+      remarks: `From rate cards: ${[...new Set(legs.map((x) => x.card.name))].join(', ')}`,
       verified: true,
       confidence: 1,
       source: 'ratecard',
     });
-    await q('UPDATE agent_quotes SET rate_card_ids=$1 WHERE id=$2', [legs.map((x) => x.card.id), qrow.id]);
+    await q('UPDATE agent_quotes SET rate_card_ids=$1 WHERE id=$2', [[...new Set(legs.map((x) => x.card.id))], qrow.id]);
     Object.keys(g.legs).forEach((l) => covered.add(l));
     results.push({ party: party.company, legs: Object.keys(g.legs), quote_id: qrow.id });
   }
   const missing = (rfq.legs || []).filter((l) => !covered.has(l));
-  return { results, missing_legs: missing, missing_names: missing.map(legName) };
+  // a city-only enquiry: say which of the other suggested ports / airports the rate cards do cover
+  const alternatives = [];
+  for (const side of ['pol', 'pod']) {
+    for (const place of rfq.port_options?.[side] || []) {
+      const legs = new Set(priceFromCards({ ...rfq, [side]: place }, cards, fx, onDate).flatMap((g) => Object.keys(g.legs)));
+      const gains = missing.filter((l) => legs.has(l));
+      if (gains.length) alternatives.push({ side, place, legs: gains, names: gains.map(legName) });
+    }
+  }
+  return { results, missing_legs: missing, missing_names: missing.map(legName), alternatives };
 }
 
 // ---------------- Excel / CSV import ----------------
-export const TEMPLATE_COLUMNS = ['card_name', 'vendor_email', 'leg', 'mode', 'origin', 'destination', 'carrier', 'routing', 'cargo_type', 'valid_from', 'valid_to', 'transit_days', 'free_days', 'charge_code', 'description', 'basis', 'equipment', 'package_type', 'rate', 'currency', 'qty_from', 'qty_to', 'min_amount'];
+export const TEMPLATE_COLUMNS = ['card_name', 'vendor_email', 'leg', 'mode', 'origin', 'destination', 'carrier', 'routing', 'cargo_type', 'incoterm', 'valid_from', 'valid_to', 'transit_days', 'free_days', 'charge_code', 'description', 'basis', 'equipment', 'package_type', 'rate', 'currency', 'qty_from', 'qty_to', 'min_amount'];
 
 export async function templateWorkbook() {
   const rows = [
     TEMPLATE_COLUMNS,
-    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '2026-12-01', '2026-12-31', 9, 14, 'OFR', 'Ocean freight', 'per_container', '20GP', '', 450, 'USD', '', '', ''],
-    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '2026-12-01', '2026-12-31', 9, 14, 'OFR', 'Ocean freight', 'per_container', '40HC', '', 610, 'USD', '', '', ''],
-    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '2026-12-01', '2026-12-31', 9, 14, 'BAF', 'Bunker surcharge', 'per_container', '', '', 60, 'USD', '', '', ''],
-    ['Chennai CHA', '', 'export_customs', 'ANY', 'Chennai, INMAA', '', '', '', '', '2026-11-01', '2027-03-31', '', '', 'CHA', 'Customs clearance', 'per_declaration', '', '', 3500, 'INR', '', '', ''],
-    ['Sriperumbudur trucking', 'transport@example.com', 'pickup', 'FCL', 'Sriperumbudur, Oragadam', 'Chennai, INMAA', '', '', '', '2026-11-01', '2027-03-31', '', '', 'TRUCK', '40ft trailer', 'per_trip', '40HC', '', 16000, 'INR', '', '', ''],
-    ['MAA-HKG air', '', 'freight', 'AIR', 'Chennai, MAA', 'Hong Kong, HKG', 'CX', 'Direct', 'GEN', '2026-11-01', '2026-12-31', 1, '', 'AFR', 'Air freight 100-500kg', 'per_kg', '', '', 2.1, 'USD', 100, 500, 150],
-    ['LCL handling MAA', '', 'origin_charges', 'LCL', 'Chennai, INMAA', '', '', '', '', '2026-11-01', '2027-03-31', '', '', 'CFS', 'CFS handling per pallet', 'per_package', '', 'Pallet', 350, 'INR', '', '', ''],
+    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '', '2026-12-01', '2026-12-31', 9, 14, 'OFR', 'Ocean freight', 'per_container', '20GP', '', 450, 'USD', '', '', ''],
+    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '', '2026-12-01', '2026-12-31', 9, 14, 'OFR', 'Ocean freight', 'per_container', '40HC', '', 610, 'USD', '', '', ''],
+    ['ONE MAA-HKG Dec', '', 'freight', 'FCL', 'Chennai, INMAA', 'Hong Kong, HKHKG', 'ONE', '', '', '', '2026-12-01', '2026-12-31', 9, 14, 'BAF', 'Bunker surcharge', 'per_container', '', '', 60, 'USD', '', '', ''],
+    ['Chennai CHA', '', 'export_customs', 'ANY', 'Chennai, INMAA', '', '', '', '', '', '2026-11-01', '2027-03-31', '', '', 'CHA', 'Customs clearance', 'per_declaration', '', '', 3500, 'INR', '', '', ''],
+    ['Sriperumbudur trucking', 'transport@example.com', 'pickup', 'FCL', 'Sriperumbudur, Oragadam', 'Chennai, INMAA', '', '', '', '', '2026-11-01', '2027-03-31', '', '', 'TRUCK', '40ft trailer', 'per_trip', '40HC', '', 16000, 'INR', '', '', ''],
+    ['MAA-HKG air', '', 'freight', 'AIR', 'Chennai, MAA', 'Hong Kong, HKG', 'CX', 'Direct', 'GEN', '', '2026-11-01', '2026-12-31', 1, '', 'AFR', 'Air freight 100-500kg', 'per_kg', '', '', 2.1, 'USD', 100, 500, 150],
+    ['LCL handling MAA', '', 'origin_charges', 'LCL', 'Chennai, INMAA', '', '', '', '', '', '2026-11-01', '2027-03-31', '', '', 'CFS', 'CFS handling per pallet', 'per_package', '', 'Pallet', 350, 'INR', '', '', ''],
   ];
   const help = [
     ['How to fill this sheet'],
@@ -160,6 +169,8 @@ export async function templateWorkbook() {
     ['equipment: container type for FCL lines (20GP, 40GP, 40HC...). Blank = applies to every container.'],
     ['package_type: for charges per package (basis per_package) or for one way of packing: ' + PACKAGE_TYPES.join(', ') + '. Blank = any packing.'],
     ['qty_from / qty_to: weight or volume break (kg for per_kg, cbm for per_cbm), one row per break, e.g. 45-100, 100-300, 300-500. The highest break the shipment reaches is used, or a higher one when that is cheaper. min_amount: minimum charge.'],
+    ['incoterm: for an agent\'s origin charges that depend on the terms, e.g. EXW (pickup + export + handling in one rate) or FCA; blank = any. A card with an Incoterm covers all origin legs of the RFQ.'],
+    ['basis pct_freight / pct_origin_freight / pct_total / pct_value: rate is a percentage, e.g. 2 for a 2% CC fee on origin + freight.'],
     ['routing: e.g. Direct, Via SIN (shown with the quote). cargo_type: blank = any cargo, or ' + CARGO_TYPES.map((c) => `${c.code} (${c.name})`).join(', ') + '.'],
     [],
     ['leg codes', LEG_CODES.join(', ')],
@@ -193,6 +204,7 @@ export async function importRateCards(buffer) {
         carrier: r.carrier || null,
         routing: r.routing || null,
         cargo_type: normaliseCargoType(r.cargo_type),
+        incoterm: cardIncoterms(r.incoterm).filter((t) => INCOTERMS.includes(t)).join(', ') || null,
         valid_from: toDate(r.valid_from),
         valid_to: toDate(r.valid_to),
         transit_days: num(r.transit_days),

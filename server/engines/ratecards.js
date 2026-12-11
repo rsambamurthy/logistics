@@ -1,6 +1,6 @@
 // Rate card matching: turns stored buy rates into quote lines for an RFQ. Pure functions.
 import { shipmentMetrics, quoteTotals } from './costing.js';
-import { rfqCargoType } from './charges.js';
+import { rfqCargoType, cardIncoterms, ORIGIN_LEGS, isPct, legName } from './charges.js';
 
 const tokens = (s) =>
   String(s || '')
@@ -40,6 +40,9 @@ export function cardMatches(card, rfq, onDate = new Date()) {
   if (!(rfq.legs || []).includes(card.leg)) return false;
   if (card.mode && card.mode !== 'ANY' && card.mode !== rfq.mode) return false;
   if (card.cargo_type && card.cargo_type !== rfqCargoType(rfq)) return false;
+  // a card tied to Incoterms (an agent's "Exworks" vs "FCA" charge) applies only to RFQs on those terms
+  const terms = cardIncoterms(card.incoterm);
+  if (terms.length && !terms.includes(String(rfq.incoterm || '').toUpperCase())) return false;
   const d = dayStr(onDate);
   if (card.valid_from && dayStr(card.valid_from) > d) return false;
   if (card.valid_to && dayStr(card.valid_to) < d) return false;
@@ -118,7 +121,7 @@ export function cardLines(card, rfq) {
     }
     const metric = metricFor(l.basis, m);
     const line = { leg: card.leg, charge_code: l.charge_code, description: l.description || l.charge_code, basis: l.basis, rate: Number(l.rate), currency: l.currency, qty, confidence: 1 };
-    if (l.min_amount) {
+    if (l.min_amount && !isPct(l.basis)) {
       // apply minimum charge
       const q = qty ?? (MEASURED.includes(l.basis) ? Math.max(metric, l.basis === 'per_wm' ? 1 : 0) : 1);
       if (Number(l.rate) * q < Number(l.min_amount)) Object.assign(line, { basis: 'per_shipment', rate: Number(l.min_amount), qty: null, description: `${line.description} (minimum)` });
@@ -154,6 +157,16 @@ export function priceFromCards(rfq, cards, fx, onDate = new Date()) {
     const v = byVendor.get(key);
     const cur = v.legs[card.leg];
     if (!cur || total < cur.total) v.legs[card.leg] = { card, lines, total };
+  }
+  // an Incoterm-tied origin card ("Exworks Hong Kong" = pickup + export customs + origin handling in one price)
+  // covers the RFQ's other origin legs: they get an "included" line instead of a second charge
+  for (const v of byVendor.values()) {
+    const pkg = ORIGIN_LEGS.map((l) => v.legs[l]).find((x) => x && cardIncoterms(x.card.incoterm).length);
+    if (!pkg) continue;
+    for (const leg of ORIGIN_LEGS) {
+      if (leg === pkg.card.leg || !(rfq.legs || []).includes(leg)) continue;
+      v.legs[leg] = { card: pkg.card, total: 0, lines: [{ leg, charge_code: 'OTHER', description: `Included in ${pkg.card.name} (${legName(pkg.card.leg)})`, basis: 'per_shipment', rate: 0, currency: pkg.lines[0]?.currency || 'INR', qty: null, confidence: 1 }] };
+    }
   }
   return [...byVendor.values()];
 }

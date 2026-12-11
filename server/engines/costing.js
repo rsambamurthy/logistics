@@ -1,6 +1,6 @@
 // Single cost-calculation engine: quantities, FX, comparison and customer quote.
 // Pure functions only — no DB access — so they are shared and testable.
-import { LEG_CODES, legName, chargeByCode } from './charges.js';
+import { LEG_CODES, legName, chargeByCode, isPct, PCT_SCOPE } from './charges.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -45,8 +45,21 @@ export function convert(amount, from, to, fx) {
 }
 
 export function lineAmount(line, rfq) {
-  const qty = line.qty !== null && line.qty !== undefined && line.qty !== '' ? Number(line.qty) : qtyFor(line.basis, rfq);
-  return { qty, amount: round2(Number(line.rate) * qty) };
+  const qty = line.qty !== null && line.qty !== undefined && line.qty !== '' ? Number(line.qty) : isPct(line.basis) ? 0 : qtyFor(line.basis, rfq);
+  // percentage lines: qty is the amount the percentage is taken of
+  return { qty, amount: round2((Number(line.rate) * qty) / (isPct(line.basis) ? 100 : 1)) };
+}
+
+/**
+ * What a percentage line is taken of, in `currency`: the summed amounts of the legs in its scope
+ * (amountsByLeg: { leg: amount in currency }), or the cargo value for pct_value.
+ */
+export function pctBase(basis, amountsByLeg, rfq, fx, currency) {
+  if (basis === 'pct_value') {
+    try { return convert(Number(rfq.cargo_value || 0), rfq.cargo_value_currency || fx.base, currency, fx); } catch { return 0; }
+  }
+  const scope = PCT_SCOPE[basis];
+  return Object.entries(amountsByLeg).filter(([leg]) => !scope || scope.includes(leg)).reduce((sum, [, v]) => sum + v, 0);
 }
 
 /** Totals for one agent quote, per leg, in the target currency. */
@@ -54,7 +67,17 @@ export function quoteTotals(quote, rfq, fx, currency = fx.base) {
   const legs = {};
   let total = 0;
   const errors = [];
-  for (const line of quote.lines || []) {
+  const lines = quote.lines || [];
+  const byLeg = {};
+  for (const line of lines) {
+    if (isPct(line.basis)) continue;
+    try { byLeg[line.leg] = (byLeg[line.leg] || 0) + convert(lineAmount(line, rfq).amount, line.currency, currency, fx); } catch { /* reported below */ }
+  }
+  for (const raw of [...lines.filter((l) => !isPct(l.basis)), ...lines.filter((l) => isPct(l.basis))]) {
+    let line = raw;
+    if (isPct(raw.basis)) {
+      try { line = { ...raw, qty: round2(convert(pctBase(raw.basis, byLeg, rfq, fx, currency), currency, raw.currency, fx)) }; } catch (e) { errors.push(e.message); }
+    }
     const { qty, amount } = lineAmount(line, rfq);
     let conv = 0;
     try { conv = convert(amount, line.currency, currency, fx); } catch (e) { errors.push(e.message); }
@@ -124,6 +147,9 @@ export function buildCustomerQuote(rfq, selection, quotesById, opts, fx) {
   const sections = [];
   let buy = 0;
   let sell = 0;
+  const pending = []; // percentage lines, priced once every other charge is known
+  const buyByLeg = {};
+  const sellByLeg = {};
   for (const leg of LEG_CODES) {
     const qid = selection[leg];
     if (!qid) continue;
@@ -131,13 +157,17 @@ export function buildCustomerQuote(rfq, selection, quotesById, opts, fx) {
     if (!quote) throw new Error(`Selected quote ${qid} not found`);
     const pct = Number(legMargins[leg] ?? marginPct);
     const lines = [];
+    const section = { lines: [] };
     for (const l of quote.lines.filter((x) => x.leg === leg)) {
+      if (isPct(l.basis)) { pending.push({ l, section, leg }); continue; }
       const { qty, amount } = lineAmount(l, rfq);
       const buyConv = convert(amount, l.currency, currency, fx);
       const sellRate = convert(Number(l.rate), l.currency, currency, fx) * (1 + pct / 100);
       const sellAmt = round2(sellRate * qty);
       buy += buyConv;
       sell += sellAmt;
+      buyByLeg[leg] = (buyByLeg[leg] || 0) + buyConv;
+      sellByLeg[leg] = (sellByLeg[leg] || 0) + sellAmt;
       lines.push({
         charge_code: l.charge_code,
         description: l.description || chargeByCode(l.charge_code)?.name || l.charge_code,
@@ -151,8 +181,34 @@ export function buildCustomerQuote(rfq, selection, quotesById, opts, fx) {
         sell_amount: sellAmt,
       });
     }
-    sections.push({ leg, name: legName(leg), agent_quote_id: qid, invite_id: quote.invite_id, agent: quote.agent?.company, margin_pct: pct, lines, subtotal: round2(lines.reduce((s, x) => s + x.sell_amount, 0)) });
+    section.lines = lines;
+    sections.push(Object.assign(section, { leg, name: legName(leg), agent_quote_id: qid, invite_id: quote.invite_id, agent: quote.agent?.company, margin_pct: pct }));
   }
+  // percentage charges (CC fee, fuel %, insurance %): taken of the buy and the sell amounts of their scope, no margin on top
+  for (const { l, section } of pending) {
+    const pctOf = (v) => round2((Number(l.rate) * v) / 100);
+    const buyBase = pctBase(l.basis, buyByLeg, rfq, fx, currency);
+    const sellBase = l.basis === 'pct_value' ? buyBase : pctBase(l.basis, sellByLeg, rfq, fx, currency);
+    const buyConv = pctOf(buyBase);
+    const sellAmt = pctOf(sellBase);
+    const buyAmount = round2(convert(buyConv, currency, l.currency, fx));
+    buy += buyConv;
+    sell += sellAmt;
+    const name = l.description || chargeByCode(l.charge_code)?.name || l.charge_code;
+    section.lines.push({
+      charge_code: l.charge_code,
+      description: `${name} (${Number(l.rate)}% of ${currency} ${round2(sellBase).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`,
+      basis: l.basis,
+      qty: 1,
+      buy_currency: l.currency,
+      buy_rate: buyAmount,
+      buy_amount: buyAmount,
+      buy_converted: buyConv,
+      sell_rate: sellAmt,
+      sell_amount: sellAmt,
+    });
+  }
+  for (const sec of sections) sec.subtotal = round2(sec.lines.reduce((s, x) => s + x.sell_amount, 0));
   const tax = round2((sell * Number(taxPct)) / 100);
   return {
     currency,

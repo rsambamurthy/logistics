@@ -46,6 +46,10 @@ export const BASES = [
   { code: 'per_declaration', name: 'Per declaration (SB/BE/TDEC)' },
   { code: 'per_trip', name: 'Per truck trip' },
   { code: 'per_package', name: 'Per package (pallet, carton…)' },
+  { code: 'pct_freight', name: '% of freight' },
+  { code: 'pct_origin_freight', name: '% of origin + freight (e.g. CC fee)' },
+  { code: 'pct_total', name: '% of all other charges' },
+  { code: 'pct_value', name: '% of cargo value' },
 ];
 export const BASIS_CODES = BASES.map((b) => b.code);
 
@@ -148,5 +152,14 @@ export function normaliseCargoType(v) {
   return Object.keys(CARGO_WORDS).find((k) => CARGO_WORDS[k].some((w) => t === w || t.startsWith(`${w} `))) || null;
 }
 export const rfqCargoType = (rfq) => (rfq.dangerous_goods ? 'DG' : CARGO_TYPE_CODES.includes(rfq.cargo_type) ? rfq.cargo_type : 'GEN');
+/** Bases charged as a percentage of other charges (rate = the percentage, e.g. 2 for 2%). */
+export const PCT_BASES = ['pct_freight', 'pct_origin_freight', 'pct_total', 'pct_value'];
+export const isPct = (basis) => PCT_BASES.includes(basis);
+/** The legs a percentage basis is worked out on (null = all non-percentage lines; pct_value uses the cargo value). */
+export const PCT_SCOPE = { pct_freight: ['freight'], pct_origin_freight: ['pickup', 'export_customs', 'origin_charges', 'freight'], pct_total: null, pct_value: [] };
+/** Origin legs that a rate card tied to an Incoterm (an agent's "Exworks" or "FCA" charge) covers in one price. */
+export const ORIGIN_LEGS = ['pickup', 'export_customs', 'origin_charges'];
+/** A card's Incoterms ("EXW", "FCA, FOB") as codes; [] = any. */
+export const cardIncoterms = (v) => String(v || '').toUpperCase().split(/[\s,/;]+/).filter(Boolean);
 export const INCOTERMS = ['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 export const CURRENCIES = ['INR', 'USD', 'HKD', 'EUR', 'CNY', 'SGD', 'AED', 'GBP'];

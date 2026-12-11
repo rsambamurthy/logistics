@@ -5,7 +5,7 @@ import OwnerPicker from '../components/OwnerPicker.jsx';
 import { api } from '../api.js';
 import { useMeta } from '../components/meta.jsx';
 import { ReplyForecast, ReadyBanner, SmartCombo, RfqPlanning } from '../components/planning.jsx';
-import { Alert, ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES } from '../components/ui.jsx';
+import { Alert, ReadOnly, PageHeader, Card, Button, Badge, Table, Tabs, Modal, Field, Input, Textarea, Select, Check, Loading, ErrorBox, useLoad, useAction, money, fmtDate, fmtDateTime, READABLE_FILES, rateText } from '../components/ui.jsx';
 import { ShipmentForm, AgentPicker, QuoteEditor, routeOf, cargoOf, applyEnquiry } from '../components/rfq.jsx';
 import CustomerQuoteTab from '../components/CustomerQuoteTab.jsx';
 import ActivityList from '../components/ActivityList.jsx';
@@ -219,6 +219,7 @@ function AddAgentsModal({ data, onClose, onDone }) {
 function ReviewTab({ data, reload }) {
   const { rfq, invites, quotes, emails } = data;
   const [edit, setEdit] = useState(null);
+  const [alts, setAlts] = useState([]);
   const [busy, run] = useAction();
   const current = quotes.filter((q) => !q.superseded);
   const inbound = emails.filter((e) => e.direction === 'in');
@@ -239,10 +240,21 @@ function ReviewTab({ data, reload }) {
           ]} />
         </Card>
       )}
+      {alts.map((a) => (
+        <Alert key={a.place} type="info">Your rate cards also price {a.names.join(', ').toLowerCase()} via <b>{a.place}</b>.{' '}
+          <Button small variant="ghost" busy={busy === `alt${a.place}`} onClick={() => run(`alt${a.place}`, async () => {
+            await api.put(`/rfqs/${rfq.id}`, { [a.side]: a.place, port_options: { ...rfq.port_options, [a.side]: [rfq[a.side], ...(rfq.port_options?.[a.side] || []).filter((x) => x !== a.place)].filter(Boolean) } });
+            const r = await api.post(`/rfqs/${rfq.id}/apply-rate-cards`);
+            setAlts(r.alternatives || []);
+            await reload();
+          }, `Switched to ${a.place} and priced again`)}>Use {a.place}</Button>
+        </Alert>
+      ))}
       <Card title="Agent quotes" actions={<>
         <Button small variant="ghost" busy={busy === 'rc'} onClick={() => run('rc', async () => {
           const r = await api.post(`/rfqs/${rfq.id}/apply-rate-cards`);
           await reload();
+          setAlts(r.alternatives || []);
           const done = r.results.filter((x) => !x.skipped);
           if (!done.length) throw new Error('No matching rate card for this lane, mode and date.');
           return r;
@@ -296,7 +308,7 @@ function QuoteLinesTable({ quote }) {
               <td>{meta.legName(l.leg)}</td>
               <td>{l.description || meta.chargeName(l.charge_code)} <span className="muted small">{l.charge_code}</span></td>
               <td>{meta.basisName(l.basis)}{l.qty !== null && l.qty !== undefined ? ` × ${l.qty}` : ''}</td>
-              <td style={{ textAlign: 'right' }}>{money(l.rate, l.currency)}</td>
+              <td style={{ textAlign: 'right' }}>{rateText(l)}</td>
             </tr>
           ))}
         </tbody>
@@ -377,7 +389,7 @@ function CompareTab({ rfq, selection, setSelection, goQuote }) {
                         <b>{money(cell.total)}</b>
                       </label>
                       <details className="small"><summary>{cell.lines.length} charge(s)</summary>
-                        {cell.lines.map((l) => <div key={l.id}>{l.charge_code} {money(l.rate, l.currency)} × {l.qty}</div>)}
+                        {cell.lines.map((l) => <div key={l.id}>{l.charge_code} {rateText(l)} × {l.qty}</div>)}
                       </details>
                     </td>
                   );

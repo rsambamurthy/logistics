@@ -1,6 +1,6 @@
 // AI agents: read partner-agent replies and customer enquiries into structured data.
 import { getAiKey, getSetting } from './settings.js';
-import { LEG_CODES, BASIS_CODES, CHARGE_CODES, CURRENCIES, CONTAINER_TYPES, INCOTERMS, normaliseCharge, normaliseBasis, legName, PACKAGE_TYPES, normalisePackage, CARGO_TYPE_CODES, normaliseCargoType } from '../engines/charges.js';
+import { LEG_CODES, BASIS_CODES, CHARGE_CODES, CURRENCIES, CONTAINER_TYPES, INCOTERMS, normaliseCharge, normaliseBasis, legName, PACKAGE_TYPES, normalisePackage, CARGO_TYPE_CODES, normaliseCargoType, cardIncoterms } from '../engines/charges.js';
 import { log } from '../lib/log.js';
 
 const API_URL = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1/messages';
@@ -160,6 +160,8 @@ const ENQUIRY_TOOL = {
       mode: { type: 'string', enum: ['FCL', 'LCL', 'AIR'] },
       pol: { type: 'string', description: 'Port/airport of loading, name and UN/LOCODE if obvious, e.g. "Chennai (INMAA)"' },
       pod: { type: 'string' },
+      pol_options: { type: 'array', items: { type: 'string' }, description: 'Only when the customer named a city / inland place, not a port: other sensible ports / airports of loading besides pol, nearest first' },
+      pod_options: { type: 'array', items: { type: 'string' }, description: 'Only when the customer named a city / inland place, not a port: other sensible ports / airports of discharge besides pod, nearest first, e.g. Tirupur → pod "Coimbatore (CJB)", pod_options ["Chennai (MAA)"]' },
       pickup_place: { type: 'string', description: 'Door pickup location if the customer wants pickup' },
       delivery_place: { type: 'string', description: 'Door delivery location if requested' },
       incoterm: { type: 'string', enum: INCOTERMS },
@@ -171,6 +173,7 @@ const ENQUIRY_TOOL = {
       gross_weight_kg: { type: 'number' },
       volume_cbm: { type: 'number' },
       ready_date: { type: 'string', description: 'YYYY-MM-DD' },
+      deliver_by: { type: 'string', description: 'YYYY-MM-DD the cargo must arrive / be in-house by, if stated' },
       legs: { type: 'array', items: { type: 'string', enum: LEG_CODES }, description: 'Which legs need pricing given the incoterm and door requirements' },
       notes: { type: 'string', description: 'Special requirements (hazardous, temperature, insurance, etc.)' },
       requester_reference: { type: 'string', description: "The sender's own enquiry/job reference number, if any" },
@@ -187,7 +190,7 @@ const ENQUIRY_TOOL = {
 
 /** text: the email or message; blocks: its attachments (see extract.js), read together with the text. */
 export async function parseEnquiry(text, blocks = []) {
-  const system = `You read customer shipping enquiries for a C&F (clearing & forwarding) agent in India or Hong Kong and extract structured shipment details. Infer which legs need pricing: e.g. export EXW with door pickup → pickup, export_customs, origin_charges, freight; DDP → all legs. Use today's year when a date has no year. Attached packing lists or invoices often give the cargo detail the email leaves out: a packing list may have one sheet per container, so count containers by type (e.g. 'Open top' = 40OT, 'High cube' = 40HC) and total the gross weight and packages across ALL sheets. Work out volume_cbm from the piece dimensions when given (L x W x H in metres, times the number of pieces). In notes, give a short per-container summary and flag any piece too long, wide or high for a standard container (out of gauge). The consignee or buyer on a packing list is the overseas party, not our customer: the customer is the sender of the enquiry or the exporter. Today: ${new Date().toISOString().slice(0, 10)}.`;
+  const system = `You read customer shipping enquiries for a C&F (clearing & forwarding) agent in India or Hong Kong and extract structured shipment details. Infer which legs need pricing: e.g. export EXW with door pickup → pickup, export_customs, origin_charges, freight; DDP → all legs. Use today's year when a date has no year. Attached packing lists or invoices often give the cargo detail the email leaves out: a packing list may have one sheet per container, so count containers by type (e.g. 'Open top' = 40OT, 'High cube' = 40HC) and total the gross weight and packages across ALL sheets. Work out volume_cbm from the piece dimensions when given (L x W x H in metres, times the number of pieces). In notes, give a short per-container summary and flag any piece too long, wide or high for a standard container (out of gauge). The customer is whoever asks us for the quotation, importer or exporter: in a forwarded thread, the company that originally asked (e.g. an importer asking for EXW charges is the buyer / consignee, and is our customer). The overseas seller or buyer they deal with is not our customer. In an email thread the newest message wins: when figures were revised (weight, packages, dates), use the latest ones and ignore the superseded values. When only a city or inland place is given instead of a port or airport, put the place in pickup_place / delivery_place, set pol / pod to the nearest suitable international airport (air) or port (sea), and list other sensible ones in pol_options / pod_options. Today: ${new Date().toISOString().slice(0, 10)}.`;
   const content = [{ type: 'text', text: (text || '(no message text)').slice(0, 30000) }, ...blocks];
   if (blocks.length) content.push({ type: 'text', text: 'The attachments above are part of this enquiry (e.g. packing list, invoice, booking form). Use them for any detail the message does not give; where they disagree with the message, prefer the message.' });
   return callTool({ system, content, tool: ENQUIRY_TOOL, maxTokens: 4000 });
@@ -237,6 +240,7 @@ const RATESHEET_TOOL = {
             destination: { type: 'string' },
             carrier: { type: 'string' },
             routing: { type: 'string', description: 'e.g. "Direct", "Via SIN"' },
+            incoterm: { type: 'string', description: 'Only for origin charges that depend on the shipper\'s terms, e.g. "EXW" for an Exworks rate (pickup + export clearance + origin handling in one), "FCA" for an FCA rate, "FCA, FOB". Omit otherwise.' },
             cargo_type: { type: 'string', enum: CARGO_TYPE_CODES, description: 'Only when the rate is limited to one cargo type, e.g. "non-DG cargo only" = GEN. Omit when it applies to any cargo.' },
             valid_from: { type: 'string', description: 'YYYY-MM-DD' },
             valid_to: { type: 'string', description: 'YYYY-MM-DD' },
@@ -282,6 +286,9 @@ export async function readRateSheet({ blocks, hint }) {
 - Per-kg surcharges such as X-ray / security (SSC) or fuel (FSC) are their own lines, with their minimum. Extra per-kg charges for pallets get package_type Pallet.
 - Conditions (non-DG only, surcharges at actuals, forklift above a weight, exclusions) go in notes; "non-DG only" also sets cargo_type GEN.
 - Local charges (THC, documentation, BL fee, seal) belong to origin_charges or destination_charges.
+- Origin charges given per Incoterm (rows like "Exworks Hong Kong", "FCA Hong Kong", "FOB Shenzhen"): one card per row, set incoterm to that term; an EXW row is leg pickup (it covers pickup, export clearance and origin handling), FCA / FOB rows are leg origin_charges. Exclusions such as gate or parking fees go in notes.
+- Percentage charges (e.g. "CC fee 2%", "fuel 12% of freight", "insurance 0.3% of value"): basis pct_origin_freight / pct_freight / pct_total / pct_value with rate = the percentage number.
+- An email thread may hold several versions of the same rates (revisions, last month's sheet): extract only the latest version of each lane, using the newest message's validity; skip superseded and expired versions, and never create two cards for the same lane and period.
 - Use the sheet's validity dates. Do not invent rates. Use charge code OTHER when nothing fits.
 Standard charge codes:
 ${chargeList}
@@ -299,6 +306,7 @@ Today: ${new Date().toISOString().slice(0, 10)}`;
       destination: c.destination || null,
       carrier: c.carrier || null,
       routing: c.routing || null,
+      incoterm: c.incoterm ? cardIncoterms(c.incoterm).filter((t) => INCOTERMS.includes(t)).join(', ') || null : null,
       cargo_type: normaliseCargoType(c.cargo_type),
       valid_from: valid(c.valid_from),
       valid_to: valid(c.valid_to),

@@ -2,7 +2,7 @@
 import { q, one, currentTenant } from '../db.js';
 import { assertCanCreateRfq } from './tenants.js';
 import { parseEnquiry } from './ai.js';
-import { createRfq } from './rfq.js';
+import { createRfq, portOptions } from './rfq.js';
 import { applyRateCards } from './rateCards.js';
 import { audit } from './audit.js';
 import { blocksFor } from './extract.js';
@@ -54,6 +54,7 @@ export async function createRfqFromEmail(emailId, { mailboxId } = {}) {
   const rfq = await createRfq({
     ...parsed,
     containers: parsed.containers || [],
+    port_options: portOptions(parsed),
     legs: parsed.legs?.length ? parsed.legs : ['freight'],
     notes: [parsed.notes, party?.is_agent && parsed.customer_name ? `Their customer: ${parsed.customer_name}` : null].filter(Boolean).join('\n') || null,
     requester_id: party?.id || null,

@@ -165,3 +165,47 @@ test('rate card template rows match the columns', async () => {
   const { TEMPLATE_COLUMNS } = await import('../services/rateCards.js');
   assert.ok(TEMPLATE_COLUMNS.includes('routing') && TEMPLATE_COLUMNS.includes('cargo_type'));
 });
+
+test('Incoterm-tied origin cards: EXW covers all origin legs, FCA is not added to an EXW RFQ', async () => {
+  const { priceFromCards } = await import('../engines/ratecards.js');
+  const rfq = { mode: 'AIR', pol: 'Hong Kong HKG', pod: 'Chennai MAA', pickup_place: 'Kwai Chung, N.T. Hong Kong', incoterm: 'EXW', gross_weight_kg: 298, volume_cbm: 0.39, legs: ['pickup', 'export_customs', 'origin_charges', 'freight'] };
+  const base = { active: true, vendor_id: 7, mode: 'AIR', origin: 'Hong Kong' };
+  const cards = [
+    { ...base, id: 1, name: 'Exworks Hong Kong', leg: 'pickup', incoterm: 'EXW', lines: [{ charge_code: 'TRUCK', basis: 'per_kg', rate: 2.2, currency: 'HKD', min_amount: 550 }] },
+    { ...base, id: 2, name: 'FCA Hong Kong', leg: 'origin_charges', incoterm: 'FCA', lines: [{ charge_code: 'OTHC', basis: 'per_kg', rate: 2.1, currency: 'HKD', min_amount: 450 }] },
+  ];
+  const fx = { base: 'INR', rates: { HKD: 12.85 } };
+  const [v] = priceFromCards(rfq, cards, fx);
+  assert.equal(v.legs.pickup.card.name, 'Exworks Hong Kong');
+  assert.equal(v.legs.origin_charges.total, 0);
+  assert.match(v.legs.origin_charges.lines[0].description, /Included in Exworks Hong Kong/);
+  assert.match(v.legs.export_customs.lines[0].description, /Included in/);
+  // FCA terms: only the FCA card (the RFQ has no pickup leg)
+  const [f] = priceFromCards({ ...rfq, incoterm: 'FCA', legs: ['export_customs', 'origin_charges', 'freight'] }, cards, fx);
+  assert.equal(f.legs.origin_charges.card.name, 'FCA Hong Kong');
+  assert.ok(!f.legs.pickup);
+  // no Incoterm on the RFQ: neither term-specific card is used
+  assert.equal(priceFromCards({ ...rfq, incoterm: null }, cards, fx).length, 0);
+});
+
+test('percentage charges: CC fee on origin + freight, in quote totals and the customer quote', async () => {
+  const { quoteTotals, buildCustomerQuote } = await import('../engines/costing.js');
+  const rfq = { mode: 'AIR', gross_weight_kg: 298, volume_cbm: 0.39, legs: ['pickup', 'freight', 'destination_charges'] };
+  const fx = { base: 'INR', rates: { HKD: 12.85 } };
+  const agent = { id: 1, invite_id: 1, lines: [
+    { leg: 'freight', charge_code: 'AFR', basis: 'per_kg', rate: 20.5, currency: 'HKD' },
+    { leg: 'pickup', charge_code: 'TRUCK', basis: 'per_kg', rate: 2.2, currency: 'HKD' } ] };
+  const own = { id: 2, invite_id: 2, lines: [
+    { leg: 'destination_charges', charge_code: 'DO', basis: 'per_bl', rate: 3559, currency: 'INR' },
+    { leg: 'destination_charges', charge_code: 'OTHER', description: 'CC fee', basis: 'pct_origin_freight', rate: 2, currency: 'INR' } ] };
+  // within one quote, the CC fee sees only that quote's origin + freight (none here)
+  assert.equal(quoteTotals(own, rfq, fx).total, 3559);
+  const both = quoteTotals({ lines: [...agent.lines, ...own.lines] }, rfq, fx);
+  assert.equal(both.total, Math.round((298 * 22.7 * 12.85 * 1.02 + 3559) * 100) / 100);
+  // customer quote: 2% of the SELL origin + freight, no margin on the fee itself
+  const cq = buildCustomerQuote(rfq, { pickup: 1, freight: 1, destination_charges: 2 }, { 1: agent, 2: own }, { currency: 'INR', marginPct: 10 }, fx);
+  const fee = cq.sections.find((s) => s.leg === 'destination_charges').lines.find((l) => l.basis === 'pct_origin_freight');
+  const sellOF = cq.sections.filter((s) => ['pickup', 'freight'].includes(s.leg)).reduce((t, s) => t + s.subtotal, 0);
+  assert.ok(Math.abs(fee.sell_amount - sellOF * 0.02) < 0.02);
+  assert.match(fee.description, /2% of INR/);
+});

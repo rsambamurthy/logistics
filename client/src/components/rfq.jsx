@@ -33,13 +33,22 @@ function ContainerEditor({ value = [], onChange }) {
  * Merge the AI's reading of an enquiry into the shipment form (used by New RFQ and by "Read the enquiry again").
  * Returns { form, unknownCustomer } — unknownCustomer is the name the AI found when it is not in Business Partners.
  */
+/** Other ports / airports the AI suggested for a city-only enquiry; clicking one swaps it in. */
+function PortOptions({ value, side, onChange }) {
+  const opts = value.port_options?.[side] || [];
+  if (!opts.length) return null;
+  const pick = (o) => onChange({ ...value, [side]: o, port_options: { ...value.port_options, [side]: [value[side], ...opts.filter((x) => x !== o)].filter(Boolean) } });
+  return <span>Also possible: {opts.map((o, i) => <span key={o}>{i ? ', ' : ''}<button type="button" className="link" onClick={() => pick(o)}>{o}</button></span>)}</span>;
+}
+
 export function applyEnquiry(form, r, parties = []) {
   const n = (r.customer_name || '').toLowerCase();
   const match = n && parties.find((c) => c.company.toLowerCase().includes(n) || n.includes(c.company.toLowerCase()));
   const next = {
     ...form,
-    ...Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !['customer_name', 'requester_reference'].includes(k))),
+    ...Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !['customer_name', 'requester_reference', 'pol_options', 'pod_options'].includes(k))),
     containers: r.containers?.length ? r.containers : form.containers,
+    port_options: r.pol_options?.length || r.pod_options?.length ? { pol: r.pol_options || [], pod: r.pod_options || [] } : form.port_options,
     requester_ref: r.requester_reference || form.requester_ref,
     requester_id: match?.id || form.requester_id,
     requester_role: match ? (match.is_agent && !match.is_customer ? 'agent' : 'customer') : form.requester_role,
@@ -87,8 +96,8 @@ export function ShipmentForm({ value, onChange, parties = [], mailboxes = [] }) 
           <Select options={mailboxes.filter((m) => m.active).map((m) => ({ value: m.id, label: `${m.label} <${m.from_email}>` }))} placeholder="Default mailbox" value={value.mailbox_id} onChange={(e) => set('mailbox_id', e.target.value ? Number(e.target.value) : '')} />
         </Field>
         <Field label="Pickup place (door)">{inp('pickup_place', { placeholder: 'e.g. Sriperumbudur factory' })}</Field>
-        <Field label="Port / airport of loading">{inp('pol', { placeholder: 'e.g. Chennai (INMAA)' })}</Field>
-        <Field label="Port / airport of discharge">{inp('pod', { placeholder: 'e.g. Hong Kong (HKHKG)' })}</Field>
+        <Field label="Port / airport of loading" hint={<PortOptions value={value} side="pol" onChange={onChange} />}>{inp('pol', { placeholder: 'e.g. Chennai (INMAA)' })}</Field>
+        <Field label="Port / airport of discharge" hint={<PortOptions value={value} side="pod" onChange={onChange} />}>{inp('pod', { placeholder: 'e.g. Hong Kong (HKHKG)' })}</Field>
         <Field label="Delivery place (door)">{inp('delivery_place')}</Field>
         {value.mode === 'FCL' ? (
           <Field label="Containers" span={2}><ContainerEditor value={value.containers} onChange={(v) => set('containers', v)} /></Field>
